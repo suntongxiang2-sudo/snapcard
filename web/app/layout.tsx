@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
-import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import {
+  Dancing_Script,
+  Fraunces,
+  Playfair_Display,
+  Plus_Jakarta_Sans,
+} from "next/font/google";
 import "./globals.css";
 
 const fraunces = Fraunces({
@@ -14,17 +19,29 @@ const plusJakarta = Plus_Jakarta_Sans({
   weight: ["400", "500", "600", "700"],
 });
 
+const dancingScript = Dancing_Script({
+  variable: "--font-script",
+  subsets: ["latin"],
+  weight: ["600", "700"],
+});
+
+const playfair = Playfair_Display({
+  variable: "--font-luxury",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+});
+
 export const metadata: Metadata = {
-  title: "SnapCard — One-Time $5 Holiday & Pet Card Maker",
+  title: "SnapCard — Boutique Holiday & Pet Cards in 30 Seconds ($5 Once)",
   description:
-    "Turn any pet or family photo into print-ready holiday cards in 30 seconds. $5 one-time payment, zero subscriptions.",
+    "Turn your favorite phone photo into a frame-worthy holiday or pet card in 30 seconds. Customize front & back, print at 300 DPI or share instantly. $5 one-time, never a subscription.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${fraunces.variable} ${plusJakarta.variable} h-full antialiased scroll-smooth`}
+      className={`${fraunces.variable} ${plusJakarta.variable} ${dancingScript.variable} ${playfair.variable} h-full antialiased scroll-smooth`}
     >
       <body className="min-h-full flex flex-col bg-[#FAF6F0] text-[#1F2421] font-sans">
         {children}

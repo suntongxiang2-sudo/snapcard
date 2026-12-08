@@ -1,4 +1,4 @@
-import CardPreview from "@/components/CardPreview";
+import CardStudio from "@/components/CardStudio";
 import WaitlistForm from "@/components/WaitlistForm";
 
 export default function Home() {
@@ -7,7 +7,7 @@ export default function Home() {
       {/* Navigation */}
       <header className="sticky top-0 z-20 border-b border-[#E8DFD1] bg-[#FAF6F0]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
-          <a href="#" className="flex items-center gap-2">
+          <a href="#" className="flex items-center gap-2.5">
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#1B4332] text-sm font-bold text-[#FAF6F0]">
               S
             </span>
@@ -17,14 +17,14 @@ export default function Home() {
           </a>
 
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium text-[#4A4238]">
-            <a href="#why" className="hover:text-[#1B4332] transition">
-              Why SnapCard
+            <a href="#studio" className="hover:text-[#1B4332] transition">
+              Try Studio
             </a>
-            <a href="#how" className="hover:text-[#1B4332] transition">
-              How it works
+            <a href="#compare" className="hover:text-[#1B4332] transition">
+              Why $5
             </a>
-            <a href="#pricing" className="hover:text-[#1B4332] transition">
-              $5 Pricing
+            <a href="#privacy" className="hover:text-[#1B4332] transition">
+              Privacy &amp; Guarantee
             </a>
           </nav>
 
@@ -32,174 +32,164 @@ export default function Home() {
             href="#waitlist"
             className="rounded-full bg-[#1B4332] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143326] transition"
           >
-            Join Waitlist
+            Get Early Access
           </a>
         </div>
       </header>
 
       <main className="flex-1">
         {/* Hero */}
-        <section className="mx-auto max-w-6xl px-5 pt-12 pb-16 md:pt-20 md:pb-24">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-            <div className="lg:col-span-6">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#DFD2BE] bg-white px-3.5 py-1.5 text-xs font-semibold text-[#1B4332] shadow-2xs">
-                <span>🎄 Holiday 2026</span>
-                <span className="text-[#C9973B]">•</span>
-                <span>No Subscription Ever</span>
-              </div>
+        <section className="mx-auto max-w-6xl px-5 pt-12 pb-10 md:pt-16 md:pb-14 text-center">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#DFD2BE] bg-white px-4 py-1.5 text-xs font-semibold text-[#1B4332] shadow-2xs">
+            <span>🎄 Holiday 2026 &amp; New Year 2027</span>
+            <span className="text-[#C9973B]">•</span>
+            <span>$5 One-Time · Never a Subscription</span>
+          </div>
 
-              <h1 className="mt-5 font-display text-4xl sm:text-5xl lg:text-[54px] font-semibold leading-[1.08] tracking-tight text-[#182820]">
-                Turn any photo into a print-ready holiday card in 30 seconds.
-              </h1>
+          <h1 className="mx-auto mt-5 max-w-3xl font-display text-4xl sm:text-5xl lg:text-[56px] font-semibold leading-[1.08] tracking-tight text-[#182820]">
+            Turn your favorite phone photo into a frame-worthy holiday card in 30 seconds.
+          </h1>
 
-              <p className="mt-5 text-base sm:text-lg leading-relaxed text-[#4E463D] max-w-xl">
-                Upload a photo of your pet, family, or partner. Pick a cozy festive
-                style, type your own message, and download ready-to-print cards for{" "}
-                <strong className="font-semibold text-[#1B4332]">$5 once</strong>—no
-                sneaky $9.99/week app subscriptions.
-              </p>
+          <p className="mx-auto mt-5 max-w-2xl text-base sm:text-lg leading-relaxed text-[#4E463D]">
+            Skip the $150 holiday photoshoot and week-long shipping waits. Upload a
+            photo of your dog, cat, or family, customize both front and back, and
+            download print-ready 5×7&quot; &amp; social cards for{" "}
+            <strong className="font-semibold text-[#1B4332]">$5 once</strong>.
+          </p>
 
-              <div id="waitlist" className="mt-8">
-                <WaitlistForm buttonLabel="Get Early Access + Free Preview" />
-                <p className="mt-3 text-xs text-[#726759]">
-                  Launching this week for US &amp; UK. No spam—just one email when doors open.
-                </p>
-              </div>
-
-              <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-[#4A4238]">
-                <span className="flex items-center gap-1.5">
-                  <span className="text-[#1B4332]">✓</span> 5×7&quot; print-ready &amp; social sizes
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="text-[#1B4332]">✓</span> Real editable text (no weird AI spelling)
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="text-[#1B4332]">✓</span> Works in your browser
-                </span>
-              </div>
-            </div>
-
-            <div className="lg:col-span-6">
-              <CardPreview />
-            </div>
+          <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <a
+              href="#studio"
+              className="rounded-xl bg-[#B5382A] px-6 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#992C20] transition"
+            >
+              Try Your Photo in the Studio ↓
+            </a>
+            <a
+              href="#waitlist"
+              className="rounded-xl border border-[#D8CEBE] bg-white px-6 py-3.5 text-sm font-semibold text-[#182820] hover:bg-[#F3ECE1] transition"
+            >
+              Join Early Access List
+            </a>
           </div>
         </section>
 
-        {/* Why SnapCard vs General AI / Mobile Apps */}
-        <section id="why" className="border-y border-[#E8DFD1] bg-white/75 py-16 md:py-20">
-          <div className="mx-auto max-w-6xl px-5">
-            <div className="max-w-2xl">
+        {/* Full Interactive SnapCard Studio */}
+        <section id="studio" className="mx-auto max-w-6xl px-5 pb-16 md:pb-24">
+          <CardStudio />
+        </section>
+
+        {/* Boutique Value Comparison (Real-World Alternatives) */}
+        <section
+          id="compare"
+          className="border-y border-[#E8DFD1] bg-white/80 py-16 md:py-20"
+        >
+          <div className="mx-auto max-w-5xl px-5">
+            <div className="text-center max-w-2xl mx-auto">
               <p className="text-xs font-bold uppercase tracking-widest text-[#B5382A]">
-                Why SnapCard?
+                Honest Value
               </p>
               <h2 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#182820]">
-                Faster than ChatGPT. Fairer than mobile apps.
+                Boutique holiday cards without the boutique price tag
               </h2>
-              <p className="mt-3 text-base text-[#564D43]">
-                You shouldn&apos;t have to write ten prompts or cancel a hidden weekly
-                subscription just to send cute holiday cards.
+            </div>
+
+            <div className="mt-10 overflow-hidden rounded-2xl border border-[#E5DAC8] bg-[#FAF6F0]">
+              <div className="grid grid-cols-4 border-b border-[#E5DAC8] bg-[#F3ECE1] px-4 py-3.5 text-xs font-bold uppercase tracking-wider text-[#5A4F42]">
+                <div>Option</div>
+                <div>Cost</div>
+                <div>Wait Time</div>
+                <div>Subscription?</div>
+              </div>
+
+              <div className="grid grid-cols-4 items-center border-b border-[#EAE1D3] px-4 py-4 text-sm text-[#564D43]">
+                <div className="font-semibold text-[#182820]">Holiday Photoshoot</div>
+                <div>$150 – $350</div>
+                <div>1 – 2 weeks</div>
+                <div>No</div>
+              </div>
+
+              <div className="grid grid-cols-4 items-center border-b border-[#EAE1D3] px-4 py-4 text-sm text-[#564D43]">
+                <div className="font-semibold text-[#182820]">Print Mail Shops</div>
+                <div>$60 – $140+</div>
+                <div>5 – 10 days shipping</div>
+                <div>No</div>
+              </div>
+
+              <div className="grid grid-cols-4 items-center border-b border-[#EAE1D3] px-4 py-4 text-sm text-[#564D43]">
+                <div className="font-semibold text-[#182820]">Holiday Phone Apps</div>
+                <div>$4.99 – $9.99 / wk</div>
+                <div>Instant</div>
+                <div className="font-semibold text-[#B5382A]">Yes (auto-renews)</div>
+              </div>
+
+              <div className="grid grid-cols-4 items-center bg-[#1B4332] px-4 py-4 text-sm text-[#FAF6F0]">
+                <div className="font-bold">SnapCard Pack</div>
+                <div className="font-bold text-[#F4D58D]">$5 once</div>
+                <div className="font-semibold">30 seconds</div>
+                <div className="font-bold text-[#F4D58D]">Never</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Privacy & Guarantee (Risk Reversal) */}
+        <section id="privacy" className="mx-auto max-w-6xl px-5 py-16 md:py-20">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="rounded-2xl border border-[#E8DFD1] bg-white p-6 shadow-2xs">
+              <div className="text-2xl mb-3">🔒</div>
+              <h3 className="font-display text-xl font-semibold text-[#182820]">
+                Your Photos Stay Private
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#564D43]">
+                Uploaded photos are automatically deleted after 24 hours and are never
+                sold or used to train public models.
               </p>
             </div>
 
-            <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6">
-              <div className="rounded-2xl border border-[#E8DFD1] bg-[#FAF6F0] p-6">
-                <div className="text-2xl mb-3">⚡</div>
-                <h3 className="font-display text-xl font-semibold text-[#182820]">
-                  Zero Prompting
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#564D43]">
-                  Skip the blank chat box. Choose from curated festive styles like
-                  Cozy Watercolor, Snow Globe, or Storybook Fireplace in one click.
-                </p>
-              </div>
+            <div className="rounded-2xl border border-[#E8DFD1] bg-white p-6 shadow-2xs">
+              <div className="text-2xl mb-3">🖨️</div>
+              <h3 className="font-display text-xl font-semibold text-[#182820]">
+                300 DPI Print &amp; Instant Share
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#564D43]">
+                Print crisp 5×7&quot; cards at home, Walgreens, Boots, or CVS—or text
+                your vertical holiday card to family on WhatsApp and iMessage.
+              </p>
+            </div>
 
-              <div className="rounded-2xl border border-[#E8DFD1] bg-[#FAF6F0] p-6">
-                <div className="text-2xl mb-3">✍️</div>
-                <h3 className="font-display text-xl font-semibold text-[#182820]">
-                  Crisp, Editable Typography
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#564D43]">
-                  General AI loves misspelling &ldquo;Merry Christmas.&rdquo; SnapCard
-                  renders real, sharp fonts and clean borders on top of your artwork.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-[#E8DFD1] bg-[#FAF6F0] p-6">
-                <div className="text-2xl mb-3">💳</div>
-                <h3 className="font-display text-xl font-semibold text-[#182820]">
-                  $5 Once. Never Recurring.
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#564D43]">
-                  Most holiday photo apps charge $4.99–$9.99 every week. Pay $5 one
-                  time on the web, download your pack, and never worry about billing.
-                </p>
-              </div>
+            <div className="rounded-2xl border border-[#E8DFD1] bg-white p-6 shadow-2xs">
+              <div className="text-2xl mb-3">💛</div>
+              <h3 className="font-display text-xl font-semibold text-[#182820]">
+                100% Love-It Guarantee
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#564D43]">
+                Not smiling when you see your finished card pack? Email us once and
+                we&apos;ll refund every penny—no hoops, no awkward forms.
+              </p>
             </div>
           </div>
         </section>
 
-        {/* How It Works */}
-        <section id="how" className="mx-auto max-w-6xl px-5 py-16 md:py-20">
-          <div className="text-center max-w-2xl mx-auto">
-            <p className="text-xs font-bold uppercase tracking-widest text-[#1B4332]">
-              3 Simple Steps
-            </p>
-            <h2 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#182820]">
-              From camera roll to holiday card in half a minute
-            </h2>
-          </div>
-
-          <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-8">
-            {[
-              {
-                step: "01",
-                title: "Upload 1 Photo",
-                desc: "Drop in a clear photo of your dog, cat, kids, or couple—straight from your phone or laptop.",
-              },
-              {
-                step: "02",
-                title: "Pick Style & Message",
-                desc: "Choose your favorite festive artwork style, frame color, and type your personal greeting.",
-              },
-              {
-                step: "03",
-                title: "Download & Share",
-                desc: "Get instant high-resolution 5×7\" files ready for printing, WhatsApp, iMessage, or Instagram.",
-              },
-            ].map((item) => (
-              <div key={item.step} className="relative rounded-2xl bg-white border border-[#E8DFD1] p-6 shadow-2xs">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#1B4332] text-sm font-bold text-[#FAF6F0]">
-                  {item.step}
-                </span>
-                <h3 className="mt-4 font-display text-xl font-semibold text-[#182820]">
-                  {item.title}
-                </h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#564D43]">{item.desc}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Simple Pricing */}
-        <section id="pricing" className="mx-auto max-w-4xl px-5 pb-20">
+        {/* Pricing & Early Access Waitlist */}
+        <section id="waitlist" className="mx-auto max-w-4xl px-5 pb-20">
           <div className="rounded-3xl bg-[#1B4332] text-[#FAF6F0] p-8 sm:p-12 shadow-xl">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
               <div className="md:col-span-7">
                 <span className="inline-block rounded-full bg-[#FAF6F0]/15 px-3 py-1 text-xs font-semibold text-[#F4D58D]">
-                  Simple Holiday Pricing
+                  Early Access · US &amp; UK
                 </span>
                 <h2 className="mt-3 font-display text-3xl sm:text-4xl font-semibold">
-                  One pack. Five dollars. Done.
+                  All 6 boutique styles. Front &amp; back. Just $5 once.
                 </h2>
                 <p className="mt-3 text-sm sm:text-base text-[#D8E2DC] leading-relaxed">
-                  No account trap, no monthly fee. Coming soon for New Year,
-                  Valentine&apos;s Day, and Birthday cards too.
+                  Join the list to unlock watermark-free 300 DPI downloads and festive
+                  studio photo makeovers as soon as checkout opens this week.
                 </p>
 
-                <ul className="mt-6 space-y-2.5 text-sm text-[#FAF6F0]">
-                  <li>✓ 5 festive holiday &amp; pet card styles from your photo</li>
-                  <li>✓ Unlimited live text &amp; border edits before download</li>
-                  <li>✓ High-res 5×7&quot; print PDF/PNG + vertical social share image</li>
+                <ul className="mt-6 space-y-2 text-sm text-[#FAF6F0]">
+                  <li>✓ All 6 boutique card designs from your photo</li>
+                  <li>✓ Matching front + back personal letter PDF &amp; PNG</li>
+                  <li>✓ Ready for 5×7&quot; printing &amp; Instagram / WhatsApp</li>
                   <li>✓ 100% one-time payment — zero subscriptions</li>
                 </ul>
               </div>
@@ -213,10 +203,10 @@ export default function Home() {
                   <span className="text-sm font-medium text-[#6B5B4B]">one-time</span>
                 </div>
                 <p className="mt-2 text-xs text-[#6B5B4B]">
-                  Join the waitlist now for early access + 1 free preview card.
+                  No spam. We&apos;ll email you once when early access opens.
                 </p>
                 <div className="mt-5">
-                  <WaitlistForm buttonLabel="Save My Spot" compact />
+                  <WaitlistForm buttonLabel="Reserve My $5 Pack" compact />
                 </div>
               </div>
             </div>
@@ -227,8 +217,8 @@ export default function Home() {
       {/* Footer */}
       <footer className="border-t border-[#E8DFD1] bg-[#F4EEE4] py-8">
         <div className="mx-auto max-w-6xl px-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#6B5B4B]">
-          <p>© 2026 SnapCard. Made for quick, cozy cards without subscriptions.</p>
-          <p>Christmas • New Year • Pet Cards • Birthdays</p>
+          <p>© 2026 SnapCard. Boutique holiday &amp; pet cards without subscriptions.</p>
+          <p>Christmas • New Year 2027 • Pet Cards • Birthdays</p>
         </div>
       </footer>
     </div>
