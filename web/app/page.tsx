@@ -29,10 +29,10 @@ export default function Home() {
           </nav>
 
           <a
-            href="#studio"
+            href="/create"
             className="rounded-full bg-[#1B4332] px-4 py-2 text-sm font-semibold text-white hover:bg-[#143326] transition"
           >
-            Make a Card
+            New: Memory Canvas ✦
           </a>
         </div>
       </header>

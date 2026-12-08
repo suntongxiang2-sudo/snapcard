@@ -11,3 +11,67 @@ body {
   background-color: #FAF6F0;
   color: #1F2421;
 }
+
+@keyframes snap-snowfall {
+  0% {
+    transform: translateY(-10vh) translateX(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.85;
+  }
+  85% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateY(105vh) translateX(24px);
+    opacity: 0;
+  }
+}
+
+@keyframes snap-embers {
+  0% {
+    transform: translateY(105vh) translateX(0) scale(0.8);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.9;
+  }
+  80% {
+    opacity: 0.6;
+  }
+  100% {
+    transform: translateY(-10vh) translateX(-18px) scale(1.2);
+    opacity: 0;
+  }
+}
+
+@keyframes snap-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+}
+
+.animate-snap-snow {
+  animation-name: snap-snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.animate-snap-ember {
+  animation-name: snap-embers;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.animate-snap-twinkle {
+  animation-name: snap-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
