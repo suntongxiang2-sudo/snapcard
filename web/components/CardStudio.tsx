@@ -1,17 +1,10 @@
 "use client";
 
 import { ChangeEvent, useEffect, useRef, useState } from "react";
-
-type CardStyleId =
-  | "gold-foil"
-  | "evergreen-arch"
-  | "cranberry"
-  | "polaroid"
-  | "postage"
-  | "snowfall";
+import { downloadCardPng, ExportCardStyleId } from "@/lib/exportCard";
 
 type CardStyle = {
-  id: CardStyleId;
+  id: ExportCardStyleId;
   name: string;
   tag: string;
   frameClass: string;
@@ -171,8 +164,10 @@ const STAMPS = [
   { id: "heart", label: "Seal", symbol: "♥" },
 ];
 
+type UnlockedPlan = "none" | "quick" | "designer";
+
 export default function CardStudio() {
-  const [styleId, setStyleId] = useState<CardStyleId>("gold-foil");
+  const [styleId, setStyleId] = useState<ExportCardStyleId>("gold-foil");
   const [side, setSide] = useState<"front" | "back">("front");
   const [format, setFormat] = useState<"print" | "story">("print");
   const [occasionId, setOccasionId] = useState("christmas");
@@ -185,6 +180,12 @@ export default function CardStudio() {
 
   const [photoUrl, setPhotoUrl] = useState("/samples/golden-retriever.jpg");
   const [isCustomPhoto, setIsCustomPhoto] = useState(false);
+
+  const [unlockedPlan, setUnlockedPlan] = useState<UnlockedPlan>("none");
+  const [showCheckoutModal, setShowCheckoutModal] = useState(false);
+  const [exportStatus, setExportStatus] = useState("");
+  const [isExporting, setIsExporting] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
 
@@ -200,6 +201,7 @@ export default function CardStudio() {
     CARD_STYLES.find((s) => s.id === styleId) || CARD_STYLES[0];
   const currentFont = FONTS.find((f) => f.id === fontId) || FONTS[0];
   const currentStamp = STAMPS.find((s) => s.id === stampId) || STAMPS[0];
+  const isUnlocked = unlockedPlan !== "none";
 
   function handleOccasionChange(preset: OccasionPreset) {
     setOccasionId(preset.id);
@@ -219,6 +221,7 @@ export default function CardStudio() {
     setPhotoUrl(nextUrl);
     setIsCustomPhoto(true);
     setSide("front");
+    setExportStatus("");
   }
 
   function resetPhoto() {
@@ -233,6 +236,34 @@ export default function CardStudio() {
     }
   }
 
+  async function handleExport(targetSide: "front" | "back", watermark: boolean) {
+    setIsExporting(true);
+    setExportStatus("");
+    try {
+      await downloadCardPng({
+        styleId,
+        side: targetSide,
+        format,
+        fontId,
+        stampSymbol: currentStamp.symbol,
+        headline,
+        signature,
+        backNote,
+        photoUrl,
+        watermark,
+      });
+      setExportStatus(
+        watermark
+          ? `Downloaded watermarked ${targetSide} preview PNG.`
+          : `Downloaded 300 DPI watermark-free ${targetSide} card PNG!`
+      );
+    } catch {
+      setExportStatus("Export failed. Please try another photo format (JPG/PNG).");
+    } finally {
+      setIsExporting(false);
+    }
+  }
+
   return (
     <div className="rounded-3xl border border-[#E5DAC8] bg-white/95 p-5 sm:p-8 shadow-xl">
       {/* Studio Top Bar */}
@@ -242,7 +273,7 @@ export default function CardStudio() {
             Live Interactive Studio
           </span>
           <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#182820]">
-            Try it with your own photo right now
+            Design your card &amp; download at 300 DPI
           </h2>
         </div>
 
@@ -319,7 +350,6 @@ export default function CardStudio() {
                       : "p-4 sm:p-5"
                 }`}
               >
-                {/* Vintage Postmark Header */}
                 {styleId === "postage" && (
                   <div className="mb-2 flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.2em] text-[#8B5E34]">
                     <span>AIR MAIL · HOLIDAY EDITION</span>
@@ -327,7 +357,6 @@ export default function CardStudio() {
                   </div>
                 )}
 
-                {/* Photo Area */}
                 <div
                   className={`relative overflow-hidden bg-[#EAE2D6] ${
                     format === "story" ? "aspect-[9/13]" : "aspect-[4/5]"
@@ -339,12 +368,10 @@ export default function CardStudio() {
                     className="h-full w-full object-cover"
                   />
 
-                  {/* Full-bleed gradient overlay for Winter Editorial */}
                   {currentStyle.isFullBleed && (
                     <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
                   )}
 
-                  {/* Full-bleed text overlay */}
                   {currentStyle.isFullBleed && (
                     <div className="absolute inset-x-0 bottom-0 p-6 text-center">
                       {currentStamp.symbol && (
@@ -364,7 +391,6 @@ export default function CardStudio() {
                   )}
                 </div>
 
-                {/* Standard Footer Typography */}
                 {!currentStyle.isFullBleed && (
                   <div className="pt-4 pb-1 text-center px-2">
                     {currentStamp.symbol && (
@@ -390,23 +416,23 @@ export default function CardStudio() {
                   </div>
                 )}
 
-                {/* Semi-transparent Watermark Overlay (Protects Free Preview) */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-12 overflow-hidden opacity-[0.17] -rotate-24"
-                >
-                  {[0, 1, 2].map((row) => (
-                    <div
-                      key={row}
-                      className="whitespace-nowrap text-xs font-extrabold tracking-[0.35em] uppercase text-[#1F2421] bg-white/45 px-4 py-1 rounded"
-                    >
-                      SNAPCARD PREVIEW · SNAPCARD PREVIEW
-                    </div>
-                  ))}
-                </div>
+                {!isUnlocked && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-12 overflow-hidden opacity-[0.17] -rotate-24"
+                  >
+                    {[0, 1, 2].map((row) => (
+                      <div
+                        key={row}
+                        className="whitespace-nowrap text-xs font-extrabold tracking-[0.35em] uppercase text-[#1F2421] bg-white/45 px-4 py-1 rounded"
+                      >
+                        SNAPCARD PREVIEW · SNAPCARD PREVIEW
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             ) : (
-              /* Back of Card View */
               <div
                 className={`relative overflow-hidden rounded-2xl border-2 shadow-2xl p-7 sm:p-9 flex flex-col justify-between transition-all duration-300 ${
                   format === "story" ? "aspect-[9/15]" : "aspect-[5/7]"
@@ -447,21 +473,24 @@ export default function CardStudio() {
                   </span>
                 </div>
 
-                {/* Watermark on Back */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.14] -rotate-24"
-                >
-                  <span className="whitespace-nowrap text-xs font-extrabold tracking-[0.35em] uppercase text-[#1F2421] bg-white/45 px-4 py-1 rounded">
-                    SNAPCARD PREVIEW
-                  </span>
-                </div>
+                {!isUnlocked && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.14] -rotate-24"
+                  >
+                    <span className="whitespace-nowrap text-xs font-extrabold tracking-[0.35em] uppercase text-[#1F2421] bg-white/45 px-4 py-1 rounded">
+                      SNAPCARD PREVIEW
+                    </span>
+                  </div>
+                )}
               </div>
             )}
           </div>
 
           <p className="mt-3 text-center text-xs text-[#726759]">
-            Watermark is removed automatically when you unlock your 300 DPI pack (\$5 once).
+            {isUnlocked
+              ? `✓ ${unlockedPlan === "designer" ? "Designer Pack ($6)" : "Quick Card ($3)"} unlocked — watermark removed!`
+              : "Watermark is removed automatically when you unlock ($3 Quick Card or $6 Designer Pack)."}
           </p>
         </div>
 
@@ -472,10 +501,10 @@ export default function CardStudio() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold text-[#182820]">
-                  1. Drop in your own photo
+                  1. Upload your own photo
                 </p>
                 <p className="text-xs text-[#6B5B4B]">
-                  Stays privately in your browser right now — instant preview.
+                  Processed privately in your browser — instant preview.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -529,10 +558,10 @@ export default function CardStudio() {
             </div>
           </div>
 
-          {/* 3. Boutique Card Styles (6 options) */}
+          {/* 3. Boutique Card Styles */}
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B] mb-2">
-              3. Boutique Card Design (6 included in your $5 pack)
+              3. Boutique Card Design
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {CARD_STYLES.map((style) => {
@@ -608,7 +637,7 @@ export default function CardStudio() {
           {/* 6. Live Message Editing */}
           <div className="space-y-2.5">
             <p className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B]">
-              6. Personalize Your Greeting (Front &amp; Back)
+              6. Personalize Greeting (Front &amp; Back)
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <input
@@ -644,17 +673,165 @@ export default function CardStudio() {
             />
           </div>
 
-          {/* Unlock CTA */}
-          <div className="pt-1">
-            <a
-              href="#waitlist"
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#B5382A] px-5 py-3.5 text-sm font-semibold text-white shadow-md hover:bg-[#992C20] transition"
-            >
-              Unlock Watermark-Free 300 DPI Pack — $5 Once →
-            </a>
-          </div>
+          {/* Export / Unlock Buttons */}
+          {!isUnlocked ? (
+            <div className="space-y-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowCheckoutModal(true)}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#B5382A] px-5 py-3.5 text-sm font-semibold text-white shadow-md hover:bg-[#992C20] transition cursor-pointer"
+              >
+                Download 300 DPI Finished Card — $3 or $6 Once →
+              </button>
+              <button
+                type="button"
+                disabled={isExporting}
+                onClick={() => handleExport(side, true)}
+                className="flex w-full items-center justify-center rounded-xl border border-[#D8CEBE] bg-white px-4 py-2.5 text-xs font-semibold text-[#4E463D] hover:bg-[#FAF6F0] transition cursor-pointer disabled:opacity-60"
+              >
+                {isExporting
+                  ? "Generating PNG..."
+                  : "Download Free Watermarked Sample PNG"}
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-2.5 pt-1 rounded-2xl border border-[#1B4332]/25 bg-[#1B4332]/5 p-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#1B4332]">
+                ✓ Ready to Download (300 DPI · Watermark-Free)
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={isExporting}
+                  onClick={() => handleExport("front", false)}
+                  className="rounded-xl bg-[#1B4332] px-4 py-3 text-xs font-semibold text-white hover:bg-[#143326] transition cursor-pointer disabled:opacity-60"
+                >
+                  {isExporting ? "Exporting..." : "⬇ Download Front PNG"}
+                </button>
+                <button
+                  type="button"
+                  disabled={isExporting || unlockedPlan !== "designer"}
+                  onClick={() => handleExport("back", false)}
+                  className="rounded-xl bg-[#B5382A] px-4 py-3 text-xs font-semibold text-white hover:bg-[#992C20] transition cursor-pointer disabled:opacity-50"
+                >
+                  {unlockedPlan === "designer"
+                    ? "⬇ Download Back Letter PNG"
+                    : "Back Card ($6 Designer Pack)"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {exportStatus && (
+            <p className="text-xs font-medium text-[#1B4332]">{exportStatus}</p>
+          )}
         </div>
       </div>
+
+      {/* Checkout / Unlock Modal */}
+      {showCheckoutModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
+          onClick={() => setShowCheckoutModal(false)}
+        >
+          <div
+            className="w-full max-w-xl rounded-3xl bg-[#FAF6F0] p-6 sm:p-8 shadow-2xl border border-[#E5DAC8]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-widest text-[#B5382A]">
+                  One-Time Download · No Subscription
+                </p>
+                <h3 className="mt-1 font-display text-2xl font-semibold text-[#182820]">
+                  Choose your SnapCard pack
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCheckoutModal(false)}
+                className="rounded-full px-2.5 py-1 text-sm font-semibold text-[#6B5B4B] hover:bg-[#EAE1D3] cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* $3 Quick Card */}
+              <div className="rounded-2xl border border-[#DFD4C2] bg-white p-5 flex flex-col justify-between">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B]">
+                    Quick Card
+                  </p>
+                  <div className="mt-1 flex items-baseline gap-1">
+                    <span className="font-display text-4xl font-bold text-[#182820]">
+                      $3
+                    </span>
+                    <span className="text-xs text-[#6B5B4B]">once</span>
+                  </div>
+                  <ul className="mt-4 space-y-2 text-xs text-[#4E463D]">
+                    <li>✓ Watermark-free 300 DPI front card</li>
+                    <li>✓ Your chosen boutique frame &amp; greeting</li>
+                    <li>✓ 5×7&quot; print &amp; social PNG</li>
+                  </ul>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUnlockedPlan("quick");
+                    setShowCheckoutModal(false);
+                    setExportStatus("Unlocked Quick Card ($3 Test Mode)! Click Download Front PNG.");
+                  }}
+                  className="mt-5 w-full rounded-xl border border-[#1B4332] bg-white px-4 py-2.5 text-xs font-semibold text-[#1B4332] hover:bg-[#1B4332] hover:text-white transition cursor-pointer"
+                >
+                  Unlock $3 (Test Mode)
+                </button>
+              </div>
+
+              {/* $6 Designer Pack */}
+              <div className="rounded-2xl border-2 border-[#1B4332] bg-[#1B4332] text-[#FAF6F0] p-5 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#F4D58D]">
+                      Designer Pack
+                    </p>
+                    <span className="rounded-full bg-[#F4D58D] px-2 py-0.5 text-[10px] font-bold text-[#182820]">
+                      Popular
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-baseline gap-1">
+                    <span className="font-display text-4xl font-bold text-white">
+                      $6
+                    </span>
+                    <span className="text-xs text-[#D8E2DC]">once</span>
+                  </div>
+                  <ul className="mt-4 space-y-2 text-xs text-[#FAF6F0]">
+                    <li>✓ Design freely: all 6 boutique styles</li>
+                    <li>✓ Front + matching Back Letter PNG</li>
+                    <li>✓ All fonts, seals &amp; Story format</li>
+                    <li>✓ AI festive makeover ready</li>
+                  </ul>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUnlockedPlan("designer");
+                    setShowCheckoutModal(false);
+                    setExportStatus("Unlocked Designer Pack ($6 Test Mode)! Download Front & Back PNGs below.");
+                  }}
+                  className="mt-5 w-full rounded-xl bg-[#F4D58D] px-4 py-2.5 text-xs font-bold text-[#182820] hover:bg-[#ecc770] transition cursor-pointer"
+                >
+                  Unlock $6 (Test Mode)
+                </button>
+              </div>
+            </div>
+
+            <p className="mt-4 text-center text-[11px] text-[#726759]">
+              Local MVP Test Mode: clicking Unlock lets you test real 300 DPI PNG downloads immediately. Connect Stripe / Lemon Squeezy in Step 5 to accept real cards.
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -6,22 +6,23 @@
 
 ## 1. What is this product? / 产品是什么？
 - Name: SnapCard
-- One sentence: One-time \$5 AI holiday & pet card maker on the web, with no sneaky subscription. (一次性付费 5 美元的网页版 AI 节日与宠物贺卡生成器，无隐藏订阅。)
+- One sentence: One-time \$3 / \$6 holiday & pet card maker on the web, with no sneaky subscription. (一次性付费 3 美元 / 6 美元的网页版节日与宠物贺卡生成器，无隐藏订阅。)
 - Target market: US & UK / 美国和英国
-- Target users: People & pet owners who want quick, cute holiday cards without paying weekly app subscriptions. (想要快速制作可爱节日贺卡、讨厌周订阅扣费的普通人和宠物主人。)
+- Target users: People & pet owners who want quick, boutique holiday cards without paying weekly app subscriptions. (想要快速制作精致节日贺卡、讨厌周订阅扣费的普通人和宠物主人。)
 
 ## 2. Current stage / 当前阶段
 - [x] Step 0: Set up tools
 - [x] Step 1: Market research -> see `research.md`
 - [x] Step 2: Choose one idea -> see `ideas.md` (Idea F)
 - [x] Step 3: Landing page and waitlist
-- [ ] Step 4: Build the first version (MVP)
+- [x] Step 4: Build the first version (MVP)
 - [ ] Step 5: Launch and get paid
 
 ## 3. Tech stack / 技术栈
 - Website: Next.js + Tailwind CSS (deployed free on Vercel)
-- AI Image Engine (Step 4): Gemini or OpenAI image API
-- Payments (Step 5): Stripe or Lemon Squeezy (one-time \$5, no subscription)
+- Card Export Engine: Browser 300 DPI Canvas PNG renderer (Front + Back, 5×7" & Story)
+- AI Image Engine (Optional \$6 Designer Pack): Gemini or OpenAI image API via `.env.local`
+- Payments (Step 5): Stripe or Lemon Squeezy (one-time \$3 Quick Card / \$6 Designer Pack, no subscription)
 
 ## 4. Rules for AI / 给 AI 的规则
 - Keep answers short. Do one task at a time.
