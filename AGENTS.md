@@ -5,15 +5,15 @@
 > Antigravity 和 Codex 都会自动读取 `AGENTS.md`，所以你只需要写一次。
 
 ## 1. What is this product? / 产品是什么？
-- Name: (TBD / 待定)
-- One sentence: (TBD, for example: "AI match previews for fantasy football players in the UK")
-- Target market: (TBD, US or UK / 美国或英国)
-- Target users: (TBD)
+- Name: (TBD — working title: QuickCard AI / 暂定名：QuickCard AI)
+- One sentence: One-time \$5 AI holiday & pet card maker on the web, with no sneaky subscription. (一次性付费 5 美元的网页版 AI 节日与宠物贺卡生成器，无隐藏订阅。)
+- Target market: US & UK / 美国和英国
+- Target users: People & pet owners who want quick, cute holiday cards without paying weekly app subscriptions. (想要快速制作可爱节日贺卡、讨厌周订阅扣费的普通人和宠物主人。)
 
 ## 2. Current stage / 当前阶段
 - [x] Step 0: Set up tools
-- [ ] Step 1: Market research -> see `research.md`
-- [ ] Step 2: Choose one idea -> see `ideas.md`
+- [x] Step 1: Market research -> see `research.md`
+- [x] Step 2: Choose one idea -> see `ideas.md` (Idea F)
 - [ ] Step 3: Landing page and waitlist
 - [ ] Step 4: Build the first version (MVP)
 - [ ] Step 5: Launch and get paid
