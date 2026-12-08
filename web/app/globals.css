@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-sans), "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-display: var(--font-display), Georgia, serif;
+}
+
+body {
+  background-color: #FAF6F0;
+  color: #1F2421;
+}

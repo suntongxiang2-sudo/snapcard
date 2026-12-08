@@ -14,7 +14,7 @@
 - [x] Step 0: Set up tools
 - [x] Step 1: Market research -> see `research.md`
 - [x] Step 2: Choose one idea -> see `ideas.md` (Idea F)
-- [ ] Step 3: Landing page and waitlist
+- [x] Step 3: Landing page and waitlist
 - [ ] Step 4: Build the first version (MVP)
 - [ ] Step 5: Launch and get paid
 
