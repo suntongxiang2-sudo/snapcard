@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { mkdir, readFile, writeFile } from "fs/promises";
+import os from "os";
 import path from "path";
 
-const DATA_DIR = path.join(process.cwd(), "data");
+const DATA_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), "snapcard-data")
+  : path.join(process.cwd(), "data");
 const WAITLIST_FILE = path.join(DATA_DIR, "waitlist.json");
 
 type WaitlistEntry = {

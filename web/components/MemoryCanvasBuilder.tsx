@@ -3,6 +3,7 @@
 import { ChangeEvent, useState } from "react";
 import Link from "next/link";
 import MemoryViewer from "@/components/MemoryViewer";
+import { encodeMemoryPayload } from "@/lib/memoryShare";
 import {
   ATMOSPHERES,
   BlockType,
@@ -93,7 +94,7 @@ async function compressImageToDataUrl(file: File): Promise<string> {
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const maxDim = 900;
+        const maxDim = 480;
         let w = img.width;
         let h = img.height;
         if (w > maxDim || h > maxDim) {
@@ -114,7 +115,7 @@ async function compressImageToDataUrl(file: File): Promise<string> {
           return;
         }
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL("image/jpeg", 0.82));
+        resolve(canvas.toDataURL("image/jpeg", 0.72));
       };
       img.onerror = () => reject(new Error("Could not read image."));
       img.src = String(reader.result);
@@ -229,26 +230,13 @@ export default function MemoryCanvasBuilder() {
     setErrorMsg("");
     setCopied(false);
     try {
-      const res = await fetch("/api/memories", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...canvas, lang }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(
-          data.error || (isZh ? "生成链接失败，请重试。" : "Could not create link.")
-        );
-        return;
-      }
-      const fullUrl =
-        typeof window !== "undefined"
-          ? `${window.location.origin}${data.url}`
-          : data.url;
+      const payload = await encodeMemoryPayload({ ...canvas, lang });
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const fullUrl = `${origin}/m/share#${payload}`;
       setShareUrl(fullUrl);
     } catch {
       setErrorMsg(
-        isZh ? "网络错误，请稍后再试。" : "Network error while creating link."
+        isZh ? "生成链接失败，请重试。" : "Could not create link. Please try again."
       );
     } finally {
       setSaving(false);
@@ -345,7 +333,7 @@ export default function MemoryCanvasBuilder() {
                 href={shareUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="underline font-mono text-xs sm:text-sm"
+                className="underline font-mono text-xs sm:text-sm max-w-[260px] sm:max-w-md truncate inline-block align-bottom"
               >
                 {shareUrl}
               </a>
