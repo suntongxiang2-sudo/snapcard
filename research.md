@@ -48,3 +48,15 @@ Each finding = one row. Always keep the source link.
 | Mobile AI Card Apps | App Store / Google Play | \$4.99–\$9.99/week | Fast on phone | Sneaky weekly subscriptions |
 | Routinery / MyResolve / Habitly | routinery.app / myresolve.ai | Freemium + monthly/yearly sub | Breaks goals into daily steps | Robotic nagging, broken-streak shame, paywalls |
 | GiftX / Pickify / Outdone | giftx.tech / pickifyai.com | Free (affiliate revenue) | Fast quizzes, direct buy links | Crowded; ChatGPT already does basic brainstorming |
+
+---
+
+## Round 3: Cross-Industry Transfer Playbook / 第三轮：跨行业迁移与第一桶金拆解
+> Added 2026-12-09: How to combine winning mechanics from multiple industries to earn the first \$1,000+ before copycats arrive.
+
+| Industry / Model | Example | Core Winning Mechanic | How to Transfer to SnapCard |
+|---|---|---|---|
+| **Group Gifting / B2B Boards** | Kudoboard | 1 organizer invites 10–30 friends/colleagues to contribute to 1 person's milestone board -> 10x free traffic + high willingness to pay (\$5–\$10) year-round | **"Group Memory Canvas":** 1 person starts a birthday/farewell/New Year link, friends each add a photo/note/secret block; organizer pays \$6 to unlock premium theme & permanent keepsake |
+| **Social Countdown Viral Loop** | Decorate My Tree | Invert the dynamic: user becomes the receiver ("Leave a note on my tree!"), messages locked until a target date -> huge FOMO & zero-ad-cost sharing | **Time-Locked Secret Blocks:** Let anyone share a free canvas link so friends drop locked notes that unlock on Dec 31 / Birthday |
+| **Gaming / Blind Box** | Pop Mart / Gacha apps | Variable reward + suspense + "Pay \$1–\$3 to peek early / unlock rare gold theme" | **Mystery / Scratch-Off Blocks** + rare animated atmospheres/music unlocked via \$3–\$6 one-time pack |
+| **Impulse Micro-SaaS + TikTok POV** | Viral consumer web apps (\$1K in 14 days) | Zero login friction; show the "Aha!" result first; Dual Gate ("Pay \$3–\$6 OR invite 2 friends"); 7-second POV emotional videos on TikTok/Reels + non-spam Reddit seeding | Film 7-sec POV screen recordings of tapping the wax seal & revealing a touching secret; zero login required to try |
