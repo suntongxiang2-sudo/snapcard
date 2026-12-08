@@ -26,3 +26,25 @@ Each finding = one row. Always keep the source link.
 | SEO suites (Semrush, Ahrefs) | semrush.com / ahrefs.com | ~\$100+/month (verify) | Powerful data | Too expensive and complex for small owners |
 | Etsy planner sellers | etsy.com | ~\$3–15 per planner (verify) | Pretty, instant download | Very crowded; hard to stand out |
 | Splitwise | splitwise.com | Free + paid tier | Simple, well known | Paywall complaints (verify) |
+
+---
+
+## Round 2: Consumer AI Apps / 第二轮：面向普通用户的 AI 应用
+> Added 2026-12-08: focused on real consumer AI products (cards, goal coaches, gift finders, single-task AI tools).
+
+### User Problems / 用户痛点
+| Date | Source (link) | User problem (in their words) | How many people agree? | Idea it suggests |
+|---|---|---|---|---|
+| 2026-12-08 | photoaistudio.com; capcut.com | Holiday AI photo apps trap users in \$4.99–\$9.99/week subscriptions for a once-a-year card; AI also distorts faces/text | Common complaint on App Store / web | One-time payment (\$5) AI holiday/pet card maker (no subscription) |
+| 2026-12-08 | reddit.com; habitly.top; routinery.app | Habit & resolution apps punish missed days (broken streaks -> guilt -> uninstall by mid-Jan); AI nudges feel robotic & repetitive | Very common every Jan | "No-guilt" 2027 AI 90-day goal coach that adapts when you miss a day |
+| 2026-12-08 | pickifyai.com; giftx.tech | Hard to find gifts for specific people, but users expect gift finders to be 100% free | High demand, low willingness to pay | Free AI gift finder + affiliate links (needs traffic first) |
+| 2026-12-08 | questera.ai; youtube.com; a16z.com | Users don't want to write long ChatGPT prompts; they pay for 1-click single-task AI tools (e.g., food photo -> calories) | Proven by indie apps (\$38K–\$1M+/mo) | Build a 1-click single-task AI web tool, not a general chatbot |
+
+### Competitors / 竞争对手
+| Product | Link | Price | What users like | What users complain about |
+|---|---|---|---|---|
+| PhotoAI Studio / PhotoJing | photoaistudio.com | ~\$1/photo or \$9.99 one-time pack | Blends family photos, no subscription | Face drift on group photos, processing wait |
+| Canva / Adobe Express | canva.com / adobe.com | Free; Pro \$9.99–\$18/mo | Clean text & templates, faces untouched | Too many steps; monthly subscription |
+| Mobile AI Card Apps | App Store / Google Play | \$4.99–\$9.99/week | Fast on phone | Sneaky weekly subscriptions |
+| Routinery / MyResolve / Habitly | routinery.app / myresolve.ai | Freemium + monthly/yearly sub | Breaks goals into daily steps | Robotic nagging, broken-streak shame, paywalls |
+| GiftX / Pickify / Outdone | giftx.tech / pickifyai.com | Free (affiliate revenue) | Fast quizzes, direct buy links | Crowded; ChatGPT already does basic brainstorming |
