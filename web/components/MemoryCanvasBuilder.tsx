@@ -7,6 +7,7 @@ import {
   ATMOSPHERES,
   BlockType,
   createDefaultCanvas,
+  Lang,
   MemoryBlock,
   MemoryCanvasData,
 } from "@/lib/memoryTypes";
@@ -15,56 +16,73 @@ function makeId(prefix: string) {
   return `${prefix}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function createNewBlock(type: BlockType): MemoryBlock {
+function createNewBlock(type: BlockType, lang: Lang): MemoryBlock {
+  const isZh = lang === "zh";
   switch (type) {
     case "envelope":
       return {
         id: makeId("env"),
         type: "envelope",
-        toName: "My Favorite Person",
-        fromName: "Me",
-        teaser: "Tap the seal to open a little piece of our year.",
+        toName: isZh ? "最好的你" : "My Favorite Person",
+        fromName: isZh ? "我" : "Me",
+        teaser: isZh
+          ? "点击火漆印章，打开这一年属于我们的小回忆。"
+          : "Tap the seal to open a little piece of our year.",
       };
     case "photo":
       return {
         id: makeId("photo"),
         type: "photo",
         imageUrl: "/samples/golden-retriever.jpg",
-        dateLabel: "2026",
-        caption: "A moment I never want to forget.",
+        dateLabel: isZh ? "2026 年" : "2026",
+        caption: isZh
+          ? "一个我永远不想忘记的瞬间。"
+          : "A moment I never want to forget.",
       };
     case "letter":
       return {
         id: makeId("letter"),
         type: "letter",
-        heading: "Just wanted to tell you...",
-        body: "Write anything you want here—a real thank you, an inside joke, or a story from this year.",
-        signature: "With love",
+        heading: isZh ? "想对你说的话……" : "Just wanted to tell you...",
+        body: isZh
+          ? "这里可以随便写——一句真诚的感谢、一个只有你们懂的搞笑梗，或一段今年的回忆。"
+          : "Write anything you want here—a real thank you, an inside joke, or a story from this year.",
+        signature: isZh ? "愿你一切安好" : "With love",
       };
     case "timeline":
       return {
         id: makeId("time"),
         type: "timeline",
-        title: "Moments We Shared",
+        title: isZh ? "我们共同的瞬间" : "Moments We Shared",
         items: [
-          { id: makeId("ti"), date: "May 2026", text: "A memory worth keeping." },
+          {
+            id: makeId("ti"),
+            date: isZh ? "2026 年 5 月" : "May 2026",
+            text: isZh ? "一件值得珍藏的小事。" : "A memory worth keeping.",
+          },
         ],
       };
     case "secret":
       return {
         id: makeId("sec"),
         type: "secret",
-        promptLabel: "Tap to reveal a secret message",
-        hiddenMessage: "You made my 2026 so much brighter.",
+        promptLabel: isZh
+          ? "点开看一个隐藏的小秘密"
+          : "Tap to reveal a secret message",
+        hiddenMessage: isZh
+          ? "因为有你，我的 2026 亮了很多。"
+          : "You made my 2026 so much brighter.",
       };
     case "keepsake":
       return {
         id: makeId("keep"),
         type: "keepsake",
-        badge: "KEEPSAKE · 2026 → 2027",
-        wishTitle: "Wishing you the warmest 2027",
-        wishNote: "No matter what next year brings, I'm always in your corner.",
-        fromName: "Yours always",
+        badge: isZh ? "年度珍藏 · 2026 → 2027" : "KEEPSAKE · 2026 → 2027",
+        wishTitle: isZh ? "祝你 2027 温暖顺遂" : "Wishing you the warmest 2027",
+        wishNote: isZh
+          ? "不管明年发生什么，我都会一直站在你这边。"
+          : "No matter what next year brings, I'm always in your corner.",
+        fromName: isZh ? "一直都在的我" : "Yours always",
       };
   }
 }
@@ -106,31 +124,47 @@ async function compressImageToDataUrl(file: File): Promise<string> {
   });
 }
 
-const BLOCK_LABELS: Record<BlockType, { label: string; icon: string }> = {
-  envelope: { label: "Wax Envelope", icon: "✉️" },
-  photo: { label: "Photo Memory", icon: "📷" },
-  letter: { label: "Letter / Note", icon: "📝" },
-  timeline: { label: "Timeline", icon: "🗓️" },
-  secret: { label: "Tap Secret", icon: "✨" },
-  keepsake: { label: "Keepsake Card", icon: "🎁" },
+const BLOCK_LABELS: Record<BlockType, { en: string; zh: string; icon: string }> = {
+  envelope: { en: "Wax Envelope", zh: "火漆信封", icon: "✉️" },
+  photo: { en: "Photo Memory", zh: "照片回忆", icon: "📷" },
+  letter: { en: "Letter / Note", zh: "书信 / 留言", icon: "📝" },
+  timeline: { en: "Timeline", zh: "回忆时间线", icon: "🗓️" },
+  secret: { en: "Tap Secret", zh: "点击揭秘彩蛋", icon: "✨" },
+  keepsake: { en: "Keepsake Card", zh: "珍藏尾卡", icon: "🎁" },
 };
 
 export default function MemoryCanvasBuilder() {
+  const [lang, setLang] = useState<Lang>("en");
+  const [hasEdited, setHasEdited] = useState(false);
   const [canvas, setCanvas] = useState<MemoryCanvasData>(() =>
-    createDefaultCanvas()
+    createDefaultCanvas("en")
   );
   const [saving, setSaving] = useState(false);
   const [shareUrl, setShareUrl] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [copied, setCopied] = useState(false);
 
+  const isZh = lang === "zh";
+
+  function handleToggleLang() {
+    const nextLang: Lang = isZh ? "en" : "zh";
+    setLang(nextLang);
+    if (!hasEdited) {
+      const fresh = createDefaultCanvas(nextLang);
+      setCanvas({ ...fresh, atmosphere: canvas.atmosphere });
+    } else {
+      setCanvas((prev) => ({ ...prev, lang: nextLang }));
+    }
+    setShareUrl("");
+  }
+
   function addBlock(type: BlockType) {
+    setHasEdited(true);
     setCanvas((prev) => {
-      // Keep at most one opening envelope at the top
       if (type === "envelope" && prev.blocks.some((b) => b.type === "envelope")) {
         return prev;
       }
-      const nextBlock = createNewBlock(type);
+      const nextBlock = createNewBlock(type, lang);
       return {
         ...prev,
         blocks:
@@ -143,6 +177,7 @@ export default function MemoryCanvasBuilder() {
   }
 
   function removeBlock(id: string) {
+    setHasEdited(true);
     setCanvas((prev) => ({
       ...prev,
       blocks: prev.blocks.filter((b) => b.id !== id),
@@ -151,6 +186,7 @@ export default function MemoryCanvasBuilder() {
   }
 
   function moveBlock(index: number, direction: -1 | 1) {
+    setHasEdited(true);
     setCanvas((prev) => {
       const target = index + direction;
       if (target < 0 || target >= prev.blocks.length) return prev;
@@ -163,6 +199,7 @@ export default function MemoryCanvasBuilder() {
   }
 
   function updateBlock(id: string, updater: (block: MemoryBlock) => MemoryBlock) {
+    setHasEdited(true);
     setCanvas((prev) => ({
       ...prev,
       blocks: prev.blocks.map((b) => (b.id === id ? updater(b) : b)),
@@ -179,7 +216,11 @@ export default function MemoryCanvasBuilder() {
         b.type === "photo" ? { ...b, imageUrl: dataUrl } : b
       );
     } catch {
-      setErrorMsg("Could not load that image. Please try a JPG or PNG.");
+      setErrorMsg(
+        isZh
+          ? "图片加载失败，请换一张 JPG 或 PNG 图片。"
+          : "Could not load that image. Please try a JPG or PNG."
+      );
     }
   }
 
@@ -191,11 +232,13 @@ export default function MemoryCanvasBuilder() {
       const res = await fetch("/api/memories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(canvas),
+        body: JSON.stringify({ ...canvas, lang }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data.error || "Could not create link.");
+        setErrorMsg(
+          data.error || (isZh ? "生成链接失败，请重试。" : "Could not create link.")
+        );
         return;
       }
       const fullUrl =
@@ -204,7 +247,9 @@ export default function MemoryCanvasBuilder() {
           : data.url;
       setShareUrl(fullUrl);
     } catch {
-      setErrorMsg("Network error while creating link.");
+      setErrorMsg(
+        isZh ? "网络错误，请稍后再试。" : "Network error while creating link."
+      );
     } finally {
       setSaving(false);
     }
@@ -238,20 +283,37 @@ export default function MemoryCanvasBuilder() {
             </Link>
             <span className="text-[#CBBBA3]">/</span>
             <span className="text-sm font-semibold text-[#4E463D]">
-              Free-Form Memory Canvas
+              {isZh ? "高自由度记忆画布" : "Free-Form Memory Canvas"}
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            {/* Bilingual Toggle Button (Top-Right) */}
+            <button
+              type="button"
+              onClick={handleToggleLang}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#1B4332]/30 bg-white px-3 py-2 text-xs font-bold text-[#1B4332] hover:bg-[#1B4332] hover:text-white transition cursor-pointer"
+              title="Switch between English and Simplified Chinese"
+            >
+              <span>🌐</span>
+              <span>{isZh ? "EN / 英文" : "简体中文"}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
-                setCanvas({ title: "For You", atmosphere: canvas.atmosphere, blocks: [] });
+                setHasEdited(true);
+                setCanvas({
+                  lang,
+                  title: isZh ? "写给你" : "For You",
+                  atmosphere: canvas.atmosphere,
+                  blocks: [],
+                });
                 setShareUrl("");
               }}
               className="rounded-xl border border-[#D8CEBE] bg-white px-3.5 py-2 text-xs font-semibold text-[#4E463D] hover:bg-[#F3ECE1] transition cursor-pointer"
             >
-              Start Blank
+              {isZh ? "清空从零开始" : "Start Blank"}
             </button>
             <button
               type="button"
@@ -259,7 +321,13 @@ export default function MemoryCanvasBuilder() {
               onClick={handlePublishLink}
               className="rounded-xl bg-[#B5382A] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#992C20] transition disabled:opacity-50 cursor-pointer"
             >
-              {saving ? "Creating Link..." : "Generate Shareable Link →"}
+              {saving
+                ? isZh
+                  ? "正在生成链接..."
+                  : "Creating Link..."
+                : isZh
+                  ? "生成专属分享链接 →"
+                  : "Generate Shareable Link →"}
             </button>
           </div>
         </div>
@@ -270,7 +338,9 @@ export default function MemoryCanvasBuilder() {
         <div className="border-b border-[#1B4332]/20 bg-[#1B4332] text-[#FAF6F0]">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-[#F4D58D]">✓ Your live link is ready:</span>
+              <span className="font-semibold text-[#F4D58D]">
+                {isZh ? "✓ 你的专属链接已生成：" : "✓ Your live link is ready:"}
+              </span>
               <a
                 href={shareUrl}
                 target="_blank"
@@ -286,7 +356,13 @@ export default function MemoryCanvasBuilder() {
                 onClick={copyShareUrl}
                 className="rounded-lg bg-white/15 px-3 py-1.5 text-xs font-semibold hover:bg-white/25 transition cursor-pointer"
               >
-                {copied ? "Copied!" : "Copy Link"}
+                {copied
+                  ? isZh
+                    ? "已复制！"
+                    : "Copied!"
+                  : isZh
+                    ? "复制链接"
+                    : "Copy Link"}
               </button>
               <a
                 href={shareUrl}
@@ -294,7 +370,7 @@ export default function MemoryCanvasBuilder() {
                 rel="noreferrer"
                 className="rounded-lg bg-[#F4D58D] px-3 py-1.5 text-xs font-bold text-[#182820] hover:bg-[#ecc770] transition"
               >
-                Open as Receiver ↗
+                {isZh ? "以收件人视角打开 ↗" : "Open as Receiver ↗"}
               </a>
             </div>
           </div>
@@ -309,7 +385,7 @@ export default function MemoryCanvasBuilder() {
         </div>
       )}
 
-      {/* Main Split Studio: Left Editor | Right Live Receiver Preview */}
+      {/* Main Split Studio */}
       <main className="mx-auto max-w-7xl px-5 py-7 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* LEFT: Modular Canvas Builder */}
         <section className="lg:col-span-6 space-y-6">
@@ -317,23 +393,24 @@ export default function MemoryCanvasBuilder() {
           <div className="rounded-2xl border border-[#E5DAC8] bg-white p-5 shadow-xs space-y-4">
             <div>
               <label className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B]">
-                Canvas Title
+                {isZh ? "画布标题" : "Canvas Title"}
               </label>
               <input
                 type="text"
                 value={canvas.title}
                 onChange={(e) => {
+                  setHasEdited(true);
                   setCanvas((prev) => ({ ...prev, title: e.target.value }));
                   setShareUrl("");
                 }}
-                placeholder="For You, From 2026"
+                placeholder={isZh ? "写给你的 2026 年度回忆" : "For You, From 2026"}
                 className="mt-1.5 w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3.5 py-2.5 text-sm font-medium text-[#182820] focus:border-[#1B4332] focus:outline-none"
               />
             </div>
 
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B] mb-2">
-                Choose Atmosphere
+                {isZh ? "选择氛围主题" : "Choose Atmosphere"}
               </p>
               <div className="grid grid-cols-2 gap-2">
                 {ATMOSPHERES.map((atmo) => {
@@ -353,10 +430,10 @@ export default function MemoryCanvasBuilder() {
                       }`}
                     >
                       <div className="text-xs font-bold text-[#182820]">
-                        {atmo.name}
+                        {isZh ? atmo.nameZh : atmo.name}
                       </div>
                       <div className="text-[11px] text-[#6B5B4B] mt-0.5">
-                        {atmo.tagline}
+                        {isZh ? atmo.taglineZh : atmo.tagline}
                       </div>
                     </button>
                   );
@@ -368,7 +445,9 @@ export default function MemoryCanvasBuilder() {
           {/* Add Block Palette */}
           <div className="rounded-2xl border border-[#E5DAC8] bg-white p-5 shadow-xs">
             <p className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B] mb-2.5">
-              + Add Any Block (Mix &amp; Match Freely)
+              {isZh
+                ? "+ 自由添加积木（数量与顺序完全不限）"
+                : "+ Add Any Block (Mix & Match Freely)"}
             </p>
             <div className="flex flex-wrap gap-2">
               {(Object.keys(BLOCK_LABELS) as BlockType[]).map((type) => (
@@ -379,7 +458,7 @@ export default function MemoryCanvasBuilder() {
                   className="inline-flex items-center gap-1.5 rounded-full border border-[#DDD3C3] bg-[#FAF6F0] px-3.5 py-2 text-xs font-semibold text-[#182820] hover:border-[#1B4332] hover:bg-[#1B4332] hover:text-white transition cursor-pointer"
                 >
                   <span>{BLOCK_LABELS[type].icon}</span>
-                  <span>+ {BLOCK_LABELS[type].label}</span>
+                  <span>+ {isZh ? BLOCK_LABELS[type].zh : BLOCK_LABELS[type].en}</span>
                 </button>
               ))}
             </div>
@@ -389,13 +468,17 @@ export default function MemoryCanvasBuilder() {
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <p className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B]">
-                Your Blocks ({canvas.blocks.length}) — Reorder or Delete Any
+                {isZh
+                  ? `已添加的积木（${canvas.blocks.length}）— 可任意排序或删除`
+                  : `Your Blocks (${canvas.blocks.length}) — Reorder or Delete Any`}
               </p>
             </div>
 
             {canvas.blocks.length === 0 && (
               <div className="rounded-2xl border border-dashed border-[#CBBBA3] bg-white/70 p-8 text-center text-sm text-[#6B5B4B]">
-                Your canvas is blank. Click any <strong>+ Add Block</strong> button above to build your story your way!
+                {isZh
+                  ? "画布现在是空白的。点击上方的任意“+ 添加积木”按钮，自由开始创作！"
+                  : "Your canvas is blank. Click any + Add Block button above to build your story your way!"}
               </div>
             )}
 
@@ -404,10 +487,10 @@ export default function MemoryCanvasBuilder() {
                 key={block.id}
                 className="rounded-2xl border border-[#E5DAC8] bg-white p-5 shadow-xs space-y-3"
               >
-                {/* Block Header Controls */}
                 <div className="flex items-center justify-between border-b border-[#F2EAE0] pb-2.5">
                   <span className="text-xs font-bold text-[#1B4332]">
-                    {BLOCK_LABELS[block.type].icon} {BLOCK_LABELS[block.type].label}
+                    {BLOCK_LABELS[block.type].icon}{" "}
+                    {isZh ? BLOCK_LABELS[block.type].zh : BLOCK_LABELS[block.type].en}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <button
@@ -415,7 +498,7 @@ export default function MemoryCanvasBuilder() {
                       disabled={index === 0}
                       onClick={() => moveBlock(index, -1)}
                       className="rounded-lg border border-[#E5DAC8] px-2 py-1 text-xs font-semibold text-[#4E463D] hover:bg-[#F3ECE1] disabled:opacity-35 cursor-pointer"
-                      title="Move up"
+                      title={isZh ? "上移" : "Move up"}
                     >
                       ↑
                     </button>
@@ -424,7 +507,7 @@ export default function MemoryCanvasBuilder() {
                       disabled={index === canvas.blocks.length - 1}
                       onClick={() => moveBlock(index, 1)}
                       className="rounded-lg border border-[#E5DAC8] px-2 py-1 text-xs font-semibold text-[#4E463D] hover:bg-[#F3ECE1] disabled:opacity-35 cursor-pointer"
-                      title="Move down"
+                      title={isZh ? "下移" : "Move down"}
                     >
                       ↓
                     </button>
@@ -433,12 +516,11 @@ export default function MemoryCanvasBuilder() {
                       onClick={() => removeBlock(block.id)}
                       className="rounded-lg border border-[#B5382A]/25 px-2.5 py-1 text-xs font-semibold text-[#B5382A] hover:bg-[#B5382A] hover:text-white transition cursor-pointer"
                     >
-                      Delete
+                      {isZh ? "删除" : "Delete"}
                     </button>
                   </div>
                 </div>
 
-                {/* Block-Specific Fields */}
                 {block.type === "envelope" && (
                   <div className="space-y-2.5">
                     <div className="grid grid-cols-2 gap-2.5">
@@ -450,7 +532,7 @@ export default function MemoryCanvasBuilder() {
                             b.type === "envelope" ? { ...b, toName: e.target.value } : b
                           )
                         }
-                        placeholder="To (Name)"
+                        placeholder={isZh ? "收件人称呼" : "To (Name)"}
                         className="rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-sm"
                       />
                       <input
@@ -461,7 +543,7 @@ export default function MemoryCanvasBuilder() {
                             b.type === "envelope" ? { ...b, fromName: e.target.value } : b
                           )
                         }
-                        placeholder="From (Your Name)"
+                        placeholder={isZh ? "你的署名" : "From (Your Name)"}
                         className="rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-sm"
                       />
                     </div>
@@ -473,7 +555,11 @@ export default function MemoryCanvasBuilder() {
                           b.type === "envelope" ? { ...b, teaser: e.target.value } : b
                         )
                       }
-                      placeholder="Short teaser before they tap the seal..."
+                      placeholder={
+                        isZh
+                          ? "拆开信封前的开场白……"
+                          : "Short teaser before they tap the seal..."
+                      }
                       className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-sm"
                     />
                   </div>
@@ -493,7 +579,7 @@ export default function MemoryCanvasBuilder() {
                         htmlFor={`upload-${block.id}`}
                         className="rounded-xl bg-[#1B4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143326] transition cursor-pointer"
                       >
-                        Upload Photo
+                        {isZh ? "上传照片" : "Upload Photo"}
                       </label>
                       <input
                         type="text"
@@ -503,7 +589,9 @@ export default function MemoryCanvasBuilder() {
                             b.type === "photo" ? { ...b, dateLabel: e.target.value } : b
                           )
                         }
-                        placeholder="Date or place (e.g. August 2026)"
+                        placeholder={
+                          isZh ? "时间或地点（如 2026 年 8 月）" : "Date or place (e.g. August 2026)"
+                        }
                         className="flex-1 rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-sm"
                       />
                     </div>
@@ -515,7 +603,7 @@ export default function MemoryCanvasBuilder() {
                           b.type === "photo" ? { ...b, caption: e.target.value } : b
                         )
                       }
-                      placeholder="Story behind this photo..."
+                      placeholder={isZh ? "这张照片背后的故事……" : "Story behind this photo..."}
                       className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-sm"
                     />
                   </div>
@@ -531,7 +619,7 @@ export default function MemoryCanvasBuilder() {
                           b.type === "letter" ? { ...b, heading: e.target.value } : b
                         )
                       }
-                      placeholder="Heading"
+                      placeholder={isZh ? "小标题" : "Heading"}
                       className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-sm"
                     />
                     <textarea
@@ -542,7 +630,7 @@ export default function MemoryCanvasBuilder() {
                           b.type === "letter" ? { ...b, body: e.target.value } : b
                         )
                       }
-                      placeholder="Write freely..."
+                      placeholder={isZh ? "自由书写你想说的话……" : "Write freely..."}
                       className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-sm"
                     />
                     <input
@@ -553,7 +641,7 @@ export default function MemoryCanvasBuilder() {
                           b.type === "letter" ? { ...b, signature: e.target.value } : b
                         )
                       }
-                      placeholder="Signature (optional)"
+                      placeholder={isZh ? "落款（选填）" : "Signature (optional)"}
                       className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-sm"
                     />
                   </div>
@@ -569,7 +657,7 @@ export default function MemoryCanvasBuilder() {
                           b.type === "timeline" ? { ...b, title: e.target.value } : b
                         )
                       }
-                      placeholder="Timeline title"
+                      placeholder={isZh ? "时间线标题" : "Timeline title"}
                       className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-sm font-medium"
                     />
                     {block.items.map((item) => (
@@ -591,7 +679,7 @@ export default function MemoryCanvasBuilder() {
                                 : b
                             )
                           }
-                          placeholder="When"
+                          placeholder={isZh ? "时间" : "When"}
                           className="w-28 rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-2.5 py-2 text-xs"
                         />
                         <input
@@ -611,7 +699,7 @@ export default function MemoryCanvasBuilder() {
                                 : b
                             )
                           }
-                          placeholder="What happened..."
+                          placeholder={isZh ? "发生了什么……" : "What happened..."}
                           className="flex-1 rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-xs"
                         />
                         <button
@@ -643,7 +731,7 @@ export default function MemoryCanvasBuilder() {
                                   ...b.items,
                                   {
                                     id: makeId("ti"),
-                                    date: "New moment",
+                                    date: isZh ? "新节点" : "New moment",
                                     text: "",
                                   },
                                 ],
@@ -653,7 +741,7 @@ export default function MemoryCanvasBuilder() {
                       }
                       className="text-xs font-semibold text-[#1B4332] hover:underline cursor-pointer"
                     >
-                      + Add Moment
+                      {isZh ? "+ 添加一个瞬间" : "+ Add Moment"}
                     </button>
                   </div>
                 )}
@@ -670,7 +758,9 @@ export default function MemoryCanvasBuilder() {
                             : b
                         )
                       }
-                      placeholder="Label shown before they tap..."
+                      placeholder={
+                        isZh ? "点开前显示的提示语……" : "Label shown before they tap..."
+                      }
                       className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-sm"
                     />
                     <textarea
@@ -683,7 +773,9 @@ export default function MemoryCanvasBuilder() {
                             : b
                         )
                       }
-                      placeholder="Hidden message revealed on tap..."
+                      placeholder={
+                        isZh ? "点开后揭晓的秘密内容……" : "Hidden message revealed on tap..."
+                      }
                       className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-sm"
                     />
                   </div>
@@ -701,7 +793,7 @@ export default function MemoryCanvasBuilder() {
                             : b
                         )
                       }
-                      placeholder="Closing wish headline"
+                      placeholder={isZh ? "结尾祝福标题" : "Closing wish headline"}
                       className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-sm"
                     />
                     <textarea
@@ -714,7 +806,7 @@ export default function MemoryCanvasBuilder() {
                             : b
                         )
                       }
-                      placeholder="Final wish..."
+                      placeholder={isZh ? "写给明年的祝福……" : "Final wish..."}
                       className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-sm"
                     />
                     <input
@@ -727,7 +819,7 @@ export default function MemoryCanvasBuilder() {
                             : b
                         )
                       }
-                      placeholder="Sign-off"
+                      placeholder={isZh ? "落款" : "Sign-off"}
                       className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-sm"
                     />
                   </div>
@@ -741,10 +833,12 @@ export default function MemoryCanvasBuilder() {
         <aside className="lg:col-span-6 lg:sticky lg:top-20">
           <div className="mb-2.5 flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B]">
-              Live Receiver Experience (Click the seal &amp; secret to test!)
+              {isZh
+                ? "实时收件人视角（点击火漆印章和彩蛋试试看！）"
+                : "Live Receiver Experience (Click the seal & secret to test!)"}
             </span>
           </div>
-          <MemoryViewer data={canvas} embedded />
+          <MemoryViewer data={canvas} lang={lang} embedded />
         </aside>
       </main>
     </div>

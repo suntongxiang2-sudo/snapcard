@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   ATMOSPHERES,
+  Lang,
   MemoryBlock,
   MemoryCanvasData,
 } from "@/lib/memoryTypes";
@@ -11,6 +12,7 @@ import {
 type Props = {
   data: MemoryCanvasData;
   embedded?: boolean;
+  lang?: Lang;
 };
 
 const PARTICLES = Array.from({ length: 18 }, (_, i) => ({
@@ -22,7 +24,11 @@ const PARTICLES = Array.from({ length: 18 }, (_, i) => ({
   delay: `${(i % 5) * 1.1}s`,
 }));
 
-export default function MemoryViewer({ data, embedded = false }: Props) {
+export default function MemoryViewer({ data, embedded = false, lang }: Props) {
+  const [localLang, setLocalLang] = useState<Lang>(data.lang || "en");
+  const activeLang: Lang = lang || localLang;
+  const isZh = activeLang === "zh";
+
   const atmosphere =
     ATMOSPHERES.find((a) => a.id === data.atmosphere) || ATMOSPHERES[0];
 
@@ -47,6 +53,19 @@ export default function MemoryViewer({ data, embedded = false }: Props) {
           : "min-h-screen"
       }`}
     >
+      {/* Standalone Top-Right Language Switcher */}
+      {!embedded && (
+        <div className="fixed top-4 right-4 z-30">
+          <button
+            type="button"
+            onClick={() => setLocalLang(isZh ? "en" : "zh")}
+            className="rounded-full border border-white/25 bg-black/30 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-md hover:bg-black/50 transition cursor-pointer"
+          >
+            {isZh ? "EN" : "简体中文"}
+          </button>
+        </div>
+      )}
+
       {/* Ambient Atmospheric Particles */}
       <div
         aria-hidden="true"
@@ -120,20 +139,21 @@ export default function MemoryViewer({ data, embedded = false }: Props) {
 
       {/* Main Content Container */}
       <div className="relative z-10 mx-auto max-w-xl px-5 py-10 sm:py-14">
-        {/* Envelope Seal Gate (Optional — only if sender kept an Envelope block) */}
+        {/* Envelope Seal Gate */}
         {envelopeBlock && !opened ? (
           <div className="flex min-h-[520px] flex-col items-center justify-center text-center">
             <p className={`text-xs font-bold uppercase tracking-[0.28em] ${atmosphere.accentClass}`}>
-              A Personal Link For {envelopeBlock.toName || "You"}
+              {isZh
+                ? `致 ${envelopeBlock.toName || "你"} 的专属回忆`
+                : `A Personal Link For ${envelopeBlock.toName || "You"}`}
             </p>
             <h1 className="mt-3 font-display text-3xl sm:text-4xl font-semibold leading-tight">
-              {data.title || "For You"}
+              {data.title || (isZh ? "写给你" : "For You")}
             </h1>
             <p className={`mt-3 max-w-sm text-sm leading-relaxed ${atmosphere.mutedClass}`}>
               {envelopeBlock.teaser}
             </p>
 
-            {/* Interactive Wax-Sealed Envelope */}
             <button
               type="button"
               onClick={() => setOpened(true)}
@@ -143,10 +163,12 @@ export default function MemoryViewer({ data, embedded = false }: Props) {
                 ✦
               </div>
               <p className="mt-5 font-display text-lg font-semibold">
-                Tap seal to open
+                {isZh ? "点击火漆印章拆开" : "Tap seal to open"}
               </p>
               <p className={`mt-1 text-xs ${atmosphere.mutedClass}`}>
-                From {envelopeBlock.fromName || "Someone who cares"}
+                {isZh
+                  ? `来自 ${envelopeBlock.fromName || "在意你的人"}`
+                  : `From ${envelopeBlock.fromName || "Someone who cares"}`}
               </p>
             </button>
           </div>
@@ -156,26 +178,30 @@ export default function MemoryViewer({ data, embedded = false }: Props) {
             <div className="text-center pb-2">
               {envelopeBlock && (
                 <p className={`text-xs font-bold uppercase tracking-[0.25em] ${atmosphere.accentClass}`}>
-                  For {envelopeBlock.toName || "You"} · From {envelopeBlock.fromName || "Me"}
+                  {isZh
+                    ? `致 ${envelopeBlock.toName || "你"} · 来自 ${envelopeBlock.fromName || "我"}`
+                    : `For ${envelopeBlock.toName || "You"} · From ${envelopeBlock.fromName || "Me"}`}
                 </p>
               )}
               <h1 className="mt-2 font-display text-3xl sm:text-4xl font-semibold leading-tight">
-                {data.title || "For You"}
+                {data.title || (isZh ? "写给你" : "For You")}
               </h1>
               {envelopeBlock && (
                 <button
                   type="button"
                   onClick={() => setOpened(false)}
-                  className={`mt-2 text-[11px] underline opacity-65 hover:opacity-100 cursor-pointer`}
+                  className="mt-2 text-[11px] underline opacity-65 hover:opacity-100 cursor-pointer"
                 >
-                  Replay envelope seal
+                  {isZh ? "重新体验拆信封" : "Replay envelope seal"}
                 </button>
               )}
             </div>
 
             {contentBlocks.length === 0 && (
               <div className={`rounded-2xl border p-8 text-center text-sm ${atmosphere.cardClass} ${atmosphere.mutedClass}`}>
-                Add blocks on the left (Photo, Letter, Timeline, Secret, or Keepsake) to build your custom story!
+                {isZh
+                  ? "点击左侧的“+ 添加积木”（照片、书信、时间线、彩蛋或珍藏卡），自由拼搭你的专属故事！"
+                  : "Add blocks on the left (Photo, Letter, Timeline, Secret, or Keepsake) to build your custom story!"}
               </div>
             )}
 
@@ -238,7 +264,7 @@ export default function MemoryViewer({ data, embedded = false }: Props) {
                     className={`rounded-2xl border p-6 shadow-lg ${atmosphere.cardClass}`}
                   >
                     <h2 className="font-display text-xl sm:text-2xl font-semibold">
-                      {block.title || "Moments We Shared"}
+                      {block.title || (isZh ? "我们一起的瞬间" : "Moments We Shared")}
                     </h2>
                     <div className="mt-5 space-y-4 border-l-2 border-current/20 pl-4">
                       {block.items.map((item) => (
@@ -265,7 +291,7 @@ export default function MemoryViewer({ data, embedded = false }: Props) {
                     className={`rounded-2xl border p-6 text-center shadow-lg transition ${atmosphere.cardClass}`}
                   >
                     <p className={`text-xs font-bold uppercase tracking-[0.2em] ${atmosphere.accentClass}`}>
-                      ✦ Hidden Note ✦
+                      {isZh ? "✦ 隐藏小秘密 ✦" : "✦ Hidden Note ✦"}
                     </p>
 
                     {!isRevealed ? (
@@ -275,10 +301,11 @@ export default function MemoryViewer({ data, embedded = false }: Props) {
                         className="mt-4 w-full rounded-xl border border-dashed border-current/35 bg-black/15 px-5 py-7 transition hover:bg-black/25 cursor-pointer"
                       >
                         <p className="font-display text-lg font-semibold">
-                          {block.promptLabel || "Tap to reveal a hidden note"}
+                          {block.promptLabel ||
+                            (isZh ? "点开查看隐藏彩蛋" : "Tap to reveal a hidden note")}
                         </p>
                         <p className={`mt-1 text-xs ${atmosphere.mutedClass}`}>
-                          Click to uncover
+                          {isZh ? "点击揭晓" : "Click to uncover"}
                         </p>
                       </button>
                     ) : (
@@ -291,7 +318,7 @@ export default function MemoryViewer({ data, embedded = false }: Props) {
                           onClick={() => toggleSecret(block.id)}
                           className="mt-3 text-xs underline opacity-70 hover:opacity-100 cursor-pointer"
                         >
-                          Hide again
+                          {isZh ? "重新收起" : "Hide again"}
                         </button>
                       </div>
                     )}
@@ -306,7 +333,7 @@ export default function MemoryViewer({ data, embedded = false }: Props) {
                     className={`rounded-3xl border-2 border-[#F4D58D]/45 p-7 sm:p-8 text-center shadow-2xl ${atmosphere.cardClass}`}
                   >
                     <span className={`inline-block rounded-full border border-current/25 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] ${atmosphere.accentClass}`}>
-                      {block.badge || "KEEPSAKE"}
+                      {block.badge || (isZh ? "珍藏卡" : "KEEPSAKE")}
                     </span>
                     <h2 className="mt-4 font-display text-2xl sm:text-3xl font-semibold">
                       {block.wishTitle}
@@ -326,14 +353,16 @@ export default function MemoryViewer({ data, embedded = false }: Props) {
               return null;
             })}
 
-            {/* Organic Viral Footer (shown on standalone /m/[id] links) */}
+            {/* Organic Viral Footer */}
             {!embedded && (
               <div className="pt-8 text-center">
                 <Link
                   href="/create"
                   className="inline-flex items-center gap-2 rounded-full border border-current/25 bg-white/10 px-5 py-2.5 text-xs font-semibold backdrop-blur-sm hover:bg-white/20 transition"
                 >
-                  ✦ Make a Memory Canvas for someone you love →
+                  {isZh
+                    ? "✦ 也为你在乎的人做一份专属记忆画布 →"
+                    : "✦ Make a Memory Canvas for someone you love →"}
                 </Link>
               </div>
             )}

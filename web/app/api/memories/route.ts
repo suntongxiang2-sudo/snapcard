@@ -52,6 +52,7 @@ export async function POST(request: Request) {
     const id = crypto.randomBytes(4).toString("hex");
     const record: MemoryCanvasData = {
       id,
+      lang: body.lang === "zh" ? "zh" : "en",
       title: typeof body.title === "string" && body.title.trim() ? body.title.trim() : "A Memory For You",
       atmosphere: body.atmosphere || "snowy-night",
       blocks: body.blocks,
