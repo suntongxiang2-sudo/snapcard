@@ -230,10 +230,20 @@ export default function MemoryCanvasBuilder() {
     setErrorMsg("");
     setCopied(false);
     try {
-      const payload = await encodeMemoryPayload({ ...canvas, lang });
+      const { payload, strippedCustomPhoto } = await encodeMemoryPayload({
+        ...canvas,
+        lang,
+      });
       const origin = typeof window !== "undefined" ? window.location.origin : "";
-      const fullUrl = `${origin}/m/share#${payload}`;
+      const fullUrl = `${origin}/m/share?d=${encodeURIComponent(payload)}`;
       setShareUrl(fullUrl);
+      if (strippedCustomPhoto) {
+        setErrorMsg(
+          isZh
+            ? "提示：为了确保微信能秒开短链接，自定义上传的大图暂时未塞进网址（文字、氛围和彩蛋均已完整保留）。接入云存储后即可支持自定义大图！"
+            : "Note: To keep the link WeChat-safe, large custom uploaded photos aren't embedded in the URL yet (all text, atmosphere, and secrets are included). Cloud photo storage comes next!"
+        );
+      }
     } catch {
       setErrorMsg(
         isZh ? "生成链接失败，请重试。" : "Could not create link. Please try again."

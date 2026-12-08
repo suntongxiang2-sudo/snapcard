@@ -12,9 +12,13 @@ export default function SharedHashMemoryPage() {
 
   useEffect(() => {
     let active = true;
-    async function loadFromHash() {
-      const hash = window.location.hash.replace(/^#/, "");
-      const decoded = await decodeMemoryPayload(hash);
+    async function loadPayload() {
+      const params = new URLSearchParams(window.location.search);
+      const fromQuery = params.get("d") || "";
+      const fromHash = window.location.hash.replace(/^#/, "");
+      const payload = fromQuery || fromHash;
+
+      const decoded = await decodeMemoryPayload(payload);
       if (!active) return;
       if (decoded && Array.isArray(decoded.blocks)) {
         setMemory(decoded);
@@ -23,7 +27,7 @@ export default function SharedHashMemoryPage() {
         setStatus("error");
       }
     }
-    loadFromHash();
+    loadPayload();
     return () => {
       active = false;
     };
@@ -44,7 +48,7 @@ export default function SharedHashMemoryPage() {
           无法读取这条回忆链接 · Link could not be opened
         </h1>
         <p className="mt-2 text-sm text-[#564D43]">
-          链接可能不完整。你可以马上创建一个新的专属记忆画布。
+          链接可能被截断或不完整。请返回画布重新生成最新链接。
         </p>
         <Link
           href="/create"
