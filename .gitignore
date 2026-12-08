@@ -1,0 +1,4 @@
+# Never upload secrets / 永远不要上传密钥
+.env
+*.key
+node_modules/
