@@ -5,7 +5,7 @@
 > Antigravity 和 Codex 都会自动读取 `AGENTS.md`，所以你只需要写一次。
 
 ## 1. What is this product? / 产品是什么？
-- Name: (TBD — working title: QuickCard AI / 暂定名：QuickCard AI)
+- Name: SnapCard
 - One sentence: One-time \$5 AI holiday & pet card maker on the web, with no sneaky subscription. (一次性付费 5 美元的网页版 AI 节日与宠物贺卡生成器，无隐藏订阅。)
 - Target market: US & UK / 美国和英国
 - Target users: People & pet owners who want quick, cute holiday cards without paying weekly app subscriptions. (想要快速制作可爱节日贺卡、讨厌周订阅扣费的普通人和宠物主人。)
@@ -19,7 +19,9 @@
 - [ ] Step 5: Launch and get paid
 
 ## 3. Tech stack / 技术栈
-- (TBD after Step 2 / 第 2 步之后再定)
+- Website: Next.js + Tailwind CSS (deployed free on Vercel)
+- AI Image Engine (Step 4): Gemini or OpenAI image API
+- Payments (Step 5): Stripe or Lemon Squeezy (one-time \$5, no subscription)
 
 ## 4. Rules for AI / 给 AI 的规则
 - Keep answers short. Do one task at a time.
