@@ -175,9 +175,9 @@ async function runOpenAiImage(
 
 export async function POST(request: Request) {
   try {
-    const arkKey = process.env.ARK_API_KEY;
-    const geminiKey = process.env.GEMINI_API_KEY;
-    const openaiKey = process.env.OPENAI_API_KEY;
+    const arkKey = process.env.ARK_API_KEY?.trim();
+    const geminiKey = process.env.GEMINI_API_KEY?.trim();
+    const openaiKey = process.env.OPENAI_API_KEY?.trim();
 
     if (!arkKey && !geminiKey && !openaiKey) {
       return NextResponse.json(
