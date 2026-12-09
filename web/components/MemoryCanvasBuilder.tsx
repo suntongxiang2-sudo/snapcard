@@ -151,6 +151,7 @@ export default function MemoryCanvasBuilder() {
   const [copied, setCopied] = useState(false);
   const [makeoverStyle, setMakeoverStyle] = useState<MakeoverStyleId>("watercolor");
   const [makeoverBlockId, setMakeoverBlockId] = useState<string | null>(null);
+  const [makeoverNotice, setMakeoverNotice] = useState<Record<string, string>>({});
 
   const isZh = lang === "zh";
 
@@ -235,12 +236,20 @@ export default function MemoryCanvasBuilder() {
   async function handlePhotoMakeover(blockId: string, currentUrl: string) {
     setMakeoverBlockId(blockId);
     setErrorMsg("");
+    setMakeoverNotice((prev) => ({ ...prev, [blockId]: "" }));
     const result = await requestAiMakeover(currentUrl, makeoverStyle);
     if (result.ok) {
       updateBlock(blockId, (b) =>
         b.type === "photo" ? { ...b, imageUrl: result.dataUrl } : b
       );
+      setMakeoverNotice((prev) => ({
+        ...prev,
+        [blockId]: isZh
+          ? "✓ AI 重绘成功！上方缩略图已更新（点开右侧火漆信封可看完整效果）。"
+          : "✓ AI Makeover complete! Preview updated above (tap the wax seal on the right to see it live).",
+      }));
     } else {
+      setMakeoverNotice((prev) => ({ ...prev, [blockId]: result.error }));
       setErrorMsg(result.error);
     }
     setMakeoverBlockId(null);
@@ -586,33 +595,40 @@ export default function MemoryCanvasBuilder() {
 
                 {block.type === "photo" && (
                   <div className="space-y-2.5">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <input
-                        type="file"
-                        accept="image/*"
-                        id={`upload-${block.id}`}
-                        onChange={(e) => handlePhotoFile(block.id, e)}
-                        className="hidden"
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={block.imageUrl || "/samples/golden-retriever.jpg"}
+                        alt="Photo block thumbnail"
+                        className="h-16 w-16 rounded-xl object-cover border border-[#DDD3C3] shrink-0 bg-[#EFE7DB]"
                       />
-                      <label
-                        htmlFor={`upload-${block.id}`}
-                        className="rounded-xl bg-[#1B4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143326] transition cursor-pointer"
-                      >
-                        {isZh ? "上传照片" : "Upload Photo"}
-                      </label>
-                      <input
-                        type="text"
-                        value={block.dateLabel}
-                        onChange={(e) =>
-                          updateBlock(block.id, (b) =>
-                            b.type === "photo" ? { ...b, dateLabel: e.target.value } : b
-                          )
-                        }
-                        placeholder={
-                          isZh ? "时间或地点（如 2026 年 8 月）" : "Date or place (e.g. August 2026)"
-                        }
-                        className="flex-1 rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-sm"
-                      />
+                      <div className="flex-1 flex flex-wrap items-center gap-2">
+                        <input
+                          type="file"
+                          accept="image/*"
+                          id={`upload-${block.id}`}
+                          onChange={(e) => handlePhotoFile(block.id, e)}
+                          className="hidden"
+                        />
+                        <label
+                          htmlFor={`upload-${block.id}`}
+                          className="rounded-xl bg-[#1B4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143326] transition cursor-pointer"
+                        >
+                          {isZh ? "上传照片" : "Upload Photo"}
+                        </label>
+                        <input
+                          type="text"
+                          value={block.dateLabel}
+                          onChange={(e) =>
+                            updateBlock(block.id, (b) =>
+                              b.type === "photo" ? { ...b, dateLabel: e.target.value } : b
+                            )
+                          }
+                          placeholder={
+                            isZh ? "时间或地点（如 2026 年 8 月）" : "Date or place (e.g. August 2026)"
+                          }
+                          className="flex-1 min-w-[140px] rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-sm"
+                        />
+                      </div>
                     </div>
                     <textarea
                       rows={2}
@@ -657,6 +673,11 @@ export default function MemoryCanvasBuilder() {
                             : "✨ AI Makeover"}
                       </button>
                     </div>
+                    {makeoverNotice[block.id] && (
+                      <p className="text-xs font-medium text-[#1B4332]">
+                        {makeoverNotice[block.id]}
+                      </p>
+                    )}
                   </div>
                 )}
 
