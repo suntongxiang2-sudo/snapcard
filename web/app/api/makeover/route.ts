@@ -71,7 +71,13 @@ async function runDoubaoSeedream(
 
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
+      if (errText.includes("AccountOverdueError")) {
+        throw new Error("火山引擎账户余额不足或已欠费，请先在费用中心充值后再试。");
+      }
       lastError = `Doubao Seedream error (${res.status} on ${model}): ${errText.slice(0, 180)}`;
+      if (res.status !== 404) {
+        throw new Error(lastError);
+      }
       continue;
     }
 
