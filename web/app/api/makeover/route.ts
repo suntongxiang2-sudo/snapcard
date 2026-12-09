@@ -43,7 +43,9 @@ async function runDoubaoSeedream(
     : [
         "doubao-seedream-5-5-261028",
         "doubao-seedream-5-0-flash-260915",
+        "doubao-seedream-5-0-pro-260628",
         "doubao-seedream-5-0-260128",
+        "doubao-seedream-4-0-20260415",
       ];
   const dataUri = `data:${mimeType};base64,${imageBase64}`;
   let lastError = "Doubao Seedream returned no image.";
