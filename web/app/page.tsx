@@ -24,7 +24,7 @@ export default function Home() {
               Compare Value
             </a>
             <a href="#pricing" className="hover:text-[#1B4332] transition">
-              Pricing ($3 / $6)
+              Pricing (￥3.9 / ￥9.9)
             </a>
           </nav>
 
@@ -43,7 +43,7 @@ export default function Home() {
           <div className="inline-flex items-center gap-2 rounded-full border border-[#DFD2BE] bg-white px-4 py-1.5 text-xs font-semibold text-[#1B4332] shadow-2xs">
             <span>🎄 Holiday 2026 &amp; New Year 2027</span>
             <span className="text-[#C9973B]">•</span>
-            <span>Starts at $3 Once · Never a Subscription</span>
+            <span>￥3.9 起一次买断 · 绝无自动续费</span>
           </div>
 
           <h1 className="mx-auto mt-5 max-w-3xl font-display text-4xl sm:text-5xl lg:text-[56px] font-semibold leading-[1.08] tracking-tight text-[#182820]">
@@ -51,10 +51,8 @@ export default function Home() {
           </h1>
 
           <p className="mx-auto mt-5 max-w-2xl text-base sm:text-lg leading-relaxed text-[#4E463D]">
-            Skip the $150 holiday photoshoot and week-long shipping waits. Upload a
-            photo of your dog, cat, or family, design freely front &amp; back, and
-            download crisp 300 DPI cards starting at{" "}
-            <strong className="font-semibold text-[#1B4332]">$3 once</strong>.
+            上传宠物、家人或情侣照片，支持 AI 氛围重绘与正反面自由定制，300 DPI 高清导出——仅需{" "}
+            <strong className="font-semibold text-[#1B4332]">￥3.9 起一次买断</strong>，支持微信/支付宝扫码解锁。
           </p>
 
           <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
@@ -62,13 +60,13 @@ export default function Home() {
               href="#studio"
               className="rounded-xl bg-[#B5382A] px-6 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#992C20] transition"
             >
-              Start Designing Now ↓
+              立即开始设计 ↓
             </a>
             <a
-              href="#pricing"
-              className="rounded-xl border border-[#D8CEBE] bg-white px-6 py-3.5 text-sm font-semibold text-[#182820] hover:bg-[#F3ECE1] transition"
+              href="/create"
+              className="rounded-xl border border-[#1B4332] bg-white px-6 py-3.5 text-sm font-semibold text-[#1B4332] hover:bg-[#1B4332] hover:text-white transition"
             >
-              See $3 &amp; $6 Packs
+              体验自由记忆画布 ✦
             </a>
           </div>
         </section>
@@ -124,9 +122,9 @@ export default function Home() {
 
               <div className="grid grid-cols-4 items-center bg-[#1B4332] px-4 py-4 text-sm text-[#FAF6F0]">
                 <div className="font-bold">SnapCard</div>
-                <div className="font-bold text-[#F4D58D]">$3 or $6 once</div>
-                <div className="font-semibold">30 seconds</div>
-                <div className="font-bold text-[#F4D58D]">Never</div>
+                <div className="font-bold text-[#F4D58D]">￥3.9 或 ￥9.9 一次买断</div>
+                <div className="font-semibold">30 秒完成</div>
+                <div className="font-bold text-[#F4D58D]">永不续费</div>
               </div>
             </div>
           </div>
@@ -170,39 +168,39 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 2-Tier Pricing ($3 Quick Card / $6 Designer Pack) */}
+        {/* 2-Tier Pricing (￥3.9 Quick Card / ￥9.9 Designer Pack) */}
         <section id="pricing" className="mx-auto max-w-5xl px-5 pb-16">
           <div className="text-center max-w-2xl mx-auto mb-10">
             <p className="text-xs font-bold uppercase tracking-widest text-[#1B4332]">
-              Simple One-Time Pricing
+              透明亲民定价 · 支持微信 / 支付宝
             </p>
             <h2 className="mt-2 font-display text-3xl sm:text-4xl font-semibold text-[#182820]">
-              Pay once. Keep forever.
+              一次买断，永久保存
             </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* $3 Quick Card */}
+            {/* ￥3.9 Quick Card */}
             <div className="rounded-3xl border border-[#E5DAC8] bg-white p-8 shadow-sm flex flex-col justify-between">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B]">
-                  Quick Card
+                  单卡高清版 · Quick Card
                 </p>
                 <div className="mt-2 flex items-baseline gap-1.5">
                   <span className="font-display text-5xl font-bold text-[#182820]">
-                    $3
+                    ￥3.9
                   </span>
-                  <span className="text-sm font-medium text-[#6B5B4B]">one-time</span>
+                  <span className="text-sm font-medium text-[#6B5B4B]">一次性</span>
                 </div>
                 <p className="mt-2 text-sm text-[#564D43]">
-                  Perfect when you just want one gorgeous card ready in 30 seconds.
+                  适合快速做一张精致无水印高清贺卡，比一杯奶茶还便宜。
                 </p>
 
                 <ul className="mt-6 space-y-2.5 text-sm text-[#3B332B]">
-                  <li>✓ 1 watermark-free 300 DPI front card PNG</li>
-                  <li>✓ Use your own photo + any boutique frame</li>
-                  <li>✓ Crisp front greeting &amp; signature</li>
-                  <li>✓ Ready for 5×7&quot; print or mobile share</li>
+                  <li>✓ 1 张无水印 300 DPI 正面高清 PNG</li>
+                  <li>✓ 自选精品边框与正面祝福语</li>
+                  <li>✓ 适配 5×7&quot; 打印与微信/朋友圈分享</li>
+                  <li>✓ 微信 / 支付宝扫码即刻解锁</li>
                 </ul>
               </div>
 
@@ -210,37 +208,37 @@ export default function Home() {
                 href="#studio"
                 className="mt-8 block w-full rounded-xl border-2 border-[#1B4332] px-5 py-3 text-center text-sm font-semibold text-[#1B4332] hover:bg-[#1B4332] hover:text-white transition"
               >
-                Create My $3 Card →
+                去定制 ￥3.9 单卡 →
               </a>
             </div>
 
-            {/* $6 Designer Pack */}
+            {/* ￥9.9 Designer Pack */}
             <div className="rounded-3xl bg-[#1B4332] text-[#FAF6F0] p-8 shadow-xl flex flex-col justify-between relative">
               <div>
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-bold uppercase tracking-wider text-[#F4D58D]">
-                    Designer Pack
+                    全套自由设计包 · Designer Pack
                   </p>
                   <span className="rounded-full bg-[#F4D58D] px-3 py-1 text-xs font-bold text-[#182820]">
-                    Most Popular
+                    最受欢迎
                   </span>
                 </div>
                 <div className="mt-2 flex items-baseline gap-1.5">
                   <span className="font-display text-5xl font-bold text-white">
-                    $6
+                    ￥9.9
                   </span>
-                  <span className="text-sm font-medium text-[#D8E2DC]">one-time</span>
+                  <span className="text-sm font-medium text-[#D8E2DC]">一次性</span>
                 </div>
                 <p className="mt-2 text-sm text-[#D8E2DC]">
-                  Full creative freedom—design front &amp; back across every boutique style.
+                  完整自由度——全部 6 种版式、正反面祝福信与 AI 节日氛围重绘。
                 </p>
 
                 <ul className="mt-6 space-y-2.5 text-sm text-[#FAF6F0]">
-                  <li>✓ Unlock all 6 boutique card styles freely</li>
-                  <li>✓ Matching Back-of-Card personal letter export</li>
-                  <li>✓ All fonts, festive seals &amp; Story format</li>
-                  <li>✓ Festive studio photo makeover included</li>
-                  <li>✓ 100% one-time payment — zero subscriptions</li>
+                  <li>✓ 解锁全部 6 种精品贺卡版式</li>
+                  <li>✓ 正面 + 背面专属祝福信高清导出</li>
+                  <li>✓ 全套字体、印章与竖屏 Story 尺寸</li>
+                  <li>✓ 含豆包 AI 节日氛围写真重绘</li>
+                  <li>✓ 绝无任何自动续费或隐藏扣款</li>
                 </ul>
               </div>
 
@@ -248,7 +246,7 @@ export default function Home() {
                 href="#studio"
                 className="mt-8 block w-full rounded-xl bg-[#F4D58D] px-5 py-3 text-center text-sm font-bold text-[#182820] hover:bg-[#ecc770] transition"
               >
-                Unlock $6 Designer Pack →
+                解锁 ￥9.9 全套包 →
               </a>
             </div>
           </div>

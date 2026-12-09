@@ -32,9 +32,9 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "SnapCard — Boutique Holiday & Pet Cards in 30 Seconds ($3 / $6 Once)",
+  title: "SnapCard — 30 秒定制精致节日与宠物贺卡（￥3.9 / ￥9.9 一次买断）",
   description:
-    "Turn your favorite phone photo into a frame-worthy holiday or pet card in 30 seconds. Customize front & back, download at 300 DPI for print or social share. $3 or $6 one-time, never a subscription.",
+    "上传照片，30 秒定制高质感节日与宠物贺卡及自由记忆画布。无任何隐藏订阅，支持微信/支付宝扫码解锁 300 DPI 高清下载。",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

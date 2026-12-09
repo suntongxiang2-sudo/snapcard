@@ -195,6 +195,16 @@ export default function CardStudio() {
   const [isMakeoverLoading, setIsMakeoverLoading] = useState(false);
   const [makeoverMessage, setMakeoverMessage] = useState("");
 
+  const [selectedPayTier, setSelectedPayTier] = useState<"quick" | "designer">("designer");
+  const [payChannel, setPayChannel] = useState<"wechat" | "alipay">("wechat");
+  const [unlockCode, setUnlockCode] = useState("");
+  const [unlockError, setUnlockError] = useState("");
+  const [isVerifyingCode, setIsVerifyingCode] = useState(false);
+  const [qrFallback, setQrFallback] = useState<{ wechat: boolean; alipay: boolean }>({
+    wechat: false,
+    alipay: false,
+  });
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
 
@@ -257,6 +267,31 @@ export default function CardStudio() {
       setMakeoverMessage(result.error);
     }
     setIsMakeoverLoading(false);
+  }
+
+  async function handleVerifyUnlockCode() {
+    setIsVerifyingCode(true);
+    setUnlockError("");
+    try {
+      const res = await fetch("/api/unlock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: unlockCode }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        setUnlockError(data?.error || "解锁码无效，请重试。");
+        return;
+      }
+      setUnlockedPlan(data.plan === "designer" ? "designer" : "quick");
+      setShowCheckoutModal(false);
+      setUnlockCode("");
+      setExportStatus(data.message || "解锁成功！现在可以下载无水印高清 PNG。");
+    } catch {
+      setUnlockError("网络错误，请稍后重试。");
+    } finally {
+      setIsVerifyingCode(false);
+    }
   }
 
   async function handleExport(targetSide: "front" | "back", watermark: boolean) {
@@ -512,8 +547,8 @@ export default function CardStudio() {
 
           <p className="mt-3 text-center text-xs text-[#726759]">
             {isUnlocked
-              ? `✓ ${unlockedPlan === "designer" ? "Designer Pack ($6)" : "Quick Card ($3)"} unlocked — watermark removed!`
-              : "Watermark is removed automatically when you unlock ($3 Quick Card or $6 Designer Pack)."}
+              ? `✓ 已解锁 ${unlockedPlan === "designer" ? "全套自由设计包（￥9.9）" : "单卡高清版（￥3.9）"} — 水印已去除！`
+              : "扫码付款并输入解锁码后，水印自动去除（单卡 ￥3.9 / 全套 ￥9.9 一次买断）。"}
           </p>
         </div>
 
@@ -737,7 +772,7 @@ export default function CardStudio() {
                 onClick={() => setShowCheckoutModal(true)}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#B5382A] px-5 py-3.5 text-sm font-semibold text-white shadow-md hover:bg-[#992C20] transition cursor-pointer"
               >
-                Download 300 DPI Finished Card — $3 or $6 Once →
+                立即支付解锁 300 DPI 无水印成品（￥3.9 / ￥9.9）→
               </button>
               <button
                 type="button"
@@ -746,14 +781,14 @@ export default function CardStudio() {
                 className="flex w-full items-center justify-center rounded-xl border border-[#D8CEBE] bg-white px-4 py-2.5 text-xs font-semibold text-[#4E463D] hover:bg-[#FAF6F0] transition cursor-pointer disabled:opacity-60"
               >
                 {isExporting
-                  ? "Generating PNG..."
-                  : "Download Free Watermarked Sample PNG"}
+                  ? "正在生成预览图..."
+                  : "免费下载带水印预览图（体验清晰度）"}
               </button>
             </div>
           ) : (
             <div className="space-y-2.5 pt-1 rounded-2xl border border-[#1B4332]/25 bg-[#1B4332]/5 p-4">
               <p className="text-xs font-bold uppercase tracking-wider text-[#1B4332]">
-                ✓ Ready to Download (300 DPI · Watermark-Free)
+                ✓ 已解锁高清导出（300 DPI · 无水印）
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
@@ -762,7 +797,7 @@ export default function CardStudio() {
                   onClick={() => handleExport("front", false)}
                   className="rounded-xl bg-[#1B4332] px-4 py-3 text-xs font-semibold text-white hover:bg-[#143326] transition cursor-pointer disabled:opacity-60"
                 >
-                  {isExporting ? "Exporting..." : "⬇ Download Front PNG"}
+                  {isExporting ? "导出中..." : "⬇ 下载正面高清 PNG"}
                 </button>
                 <button
                   type="button"
@@ -771,8 +806,8 @@ export default function CardStudio() {
                   className="rounded-xl bg-[#B5382A] px-4 py-3 text-xs font-semibold text-white hover:bg-[#992C20] transition cursor-pointer disabled:opacity-50"
                 >
                   {unlockedPlan === "designer"
-                    ? "⬇ Download Back Letter PNG"
-                    : "Back Card ($6 Designer Pack)"}
+                    ? "⬇ 下载背面祝福信 PNG"
+                    : "背面导出（需 ￥9.9 全套包）"}
                 </button>
               </div>
             </div>
@@ -784,23 +819,23 @@ export default function CardStudio() {
         </div>
       </div>
 
-      {/* Checkout / Unlock Modal */}
+      {/* China Personal QR Code Payment + Unlock Code Modal */}
       {showCheckoutModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-xs"
           onClick={() => setShowCheckoutModal(false)}
         >
           <div
-            className="w-full max-w-xl rounded-3xl bg-[#FAF6F0] p-6 sm:p-8 shadow-2xl border border-[#E5DAC8]"
+            className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-3xl bg-[#FAF6F0] p-6 sm:p-7 shadow-2xl border border-[#E5DAC8]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-widest text-[#B5382A]">
-                  One-Time Download · No Subscription
+                  一次买断 · 绝无自动续费
                 </p>
                 <h3 className="mt-1 font-display text-2xl font-semibold text-[#182820]">
-                  Choose your SnapCard pack
+                  选择档位并扫码支付
                 </h3>
               </div>
               <button
@@ -812,79 +847,144 @@ export default function CardStudio() {
               </button>
             </div>
 
-            <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* $3 Quick Card */}
-              <div className="rounded-2xl border border-[#DFD4C2] bg-white p-5 flex flex-col justify-between">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B]">
-                    Quick Card
-                  </p>
-                  <div className="mt-1 flex items-baseline gap-1">
-                    <span className="font-display text-4xl font-bold text-[#182820]">
-                      $3
-                    </span>
-                    <span className="text-xs text-[#6B5B4B]">once</span>
-                  </div>
-                  <ul className="mt-4 space-y-2 text-xs text-[#4E463D]">
-                    <li>✓ Watermark-free 300 DPI front card</li>
-                    <li>✓ Your chosen boutique frame &amp; greeting</li>
-                    <li>✓ 5×7&quot; print &amp; social PNG</li>
-                  </ul>
+            {/* Step 1: Pick Tier */}
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setSelectedPayTier("quick")}
+                className={`rounded-2xl border p-4 text-left transition cursor-pointer ${
+                  selectedPayTier === "quick"
+                    ? "border-[#1B4332] bg-white ring-2 ring-[#1B4332]"
+                    : "border-[#DFD4C2] bg-white/70 hover:bg-white"
+                }`}
+              >
+                <p className="text-xs font-bold text-[#6B5B4B]">单卡高清版</p>
+                <div className="mt-1 flex items-baseline gap-1">
+                  <span className="font-display text-3xl font-bold text-[#182820]">
+                    ￥3.9
+                  </span>
+                  <span className="text-xs text-[#6B5B4B]">一次性</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUnlockedPlan("quick");
-                    setShowCheckoutModal(false);
-                    setExportStatus("Unlocked Quick Card ($3 Test Mode)! Click Download Front PNG.");
-                  }}
-                  className="mt-5 w-full rounded-xl border border-[#1B4332] bg-white px-4 py-2.5 text-xs font-semibold text-[#1B4332] hover:bg-[#1B4332] hover:text-white transition cursor-pointer"
-                >
-                  Unlock $3 (Test Mode)
-                </button>
-              </div>
+                <p className="mt-1.5 text-[11px] text-[#564D43]">
+                  无水印 300 DPI 正面高清 PNG
+                </p>
+              </button>
 
-              {/* $6 Designer Pack */}
-              <div className="rounded-2xl border-2 border-[#1B4332] bg-[#1B4332] text-[#FAF6F0] p-5 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#F4D58D]">
-                      Designer Pack
-                    </p>
-                    <span className="rounded-full bg-[#F4D58D] px-2 py-0.5 text-[10px] font-bold text-[#182820]">
-                      Popular
-                    </span>
-                  </div>
-                  <div className="mt-1 flex items-baseline gap-1">
-                    <span className="font-display text-4xl font-bold text-white">
-                      $6
-                    </span>
-                    <span className="text-xs text-[#D8E2DC]">once</span>
-                  </div>
-                  <ul className="mt-4 space-y-2 text-xs text-[#FAF6F0]">
-                    <li>✓ Design freely: all 6 boutique styles</li>
-                    <li>✓ Front + matching Back Letter PNG</li>
-                    <li>✓ All fonts, seals &amp; Story format</li>
-                    <li>✓ AI festive makeover ready</li>
-                  </ul>
+              <button
+                type="button"
+                onClick={() => setSelectedPayTier("designer")}
+                className={`rounded-2xl border p-4 text-left transition cursor-pointer ${
+                  selectedPayTier === "designer"
+                    ? "border-[#1B4332] bg-[#1B4332] text-[#FAF6F0] ring-2 ring-[#1B4332]"
+                    : "border-[#DFD4C2] bg-white/70 text-[#182820] hover:bg-white"
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <p
+                    className={`text-xs font-bold ${
+                      selectedPayTier === "designer" ? "text-[#F4D58D]" : "text-[#6B5B4B]"
+                    }`}
+                  >
+                    全套自由设计包
+                  </p>
+                  <span className="rounded-full bg-[#F4D58D] px-2 py-0.5 text-[10px] font-bold text-[#182820]">
+                    推荐
+                  </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUnlockedPlan("designer");
-                    setShowCheckoutModal(false);
-                    setExportStatus("Unlocked Designer Pack ($6 Test Mode)! Download Front & Back PNGs below.");
-                  }}
-                  className="mt-5 w-full rounded-xl bg-[#F4D58D] px-4 py-2.5 text-xs font-bold text-[#182820] hover:bg-[#ecc770] transition cursor-pointer"
-                >
-                  Unlock $6 (Test Mode)
-                </button>
-              </div>
+                <div className="mt-1 flex items-baseline gap-1">
+                  <span className="font-display text-3xl font-bold">￥9.9</span>
+                  <span className="text-xs opacity-80">一次性</span>
+                </div>
+                <p className="mt-1.5 text-[11px] opacity-85">
+                  全部 6 款版式 + 正反面导出 + AI 重绘
+                </p>
+              </button>
             </div>
 
-            <p className="mt-4 text-center text-[11px] text-[#726759]">
-              Local MVP Test Mode: clicking Unlock lets you test real 300 DPI PNG downloads immediately. Connect Stripe / Lemon Squeezy in Step 5 to accept real cards.
-            </p>
+            {/* Step 2: WeChat / Alipay QR Code */}
+            <div className="mt-4 rounded-2xl border border-[#E5DAC8] bg-white p-4 text-center">
+              <div className="inline-flex rounded-full bg-[#F3ECE1] p-1 text-xs font-semibold mb-3">
+                <button
+                  type="button"
+                  onClick={() => setPayChannel("wechat")}
+                  className={`rounded-full px-4 py-1.5 transition cursor-pointer ${
+                    payChannel === "wechat"
+                      ? "bg-[#16A34A] text-white shadow-xs"
+                      : "text-[#4E463D]"
+                  }`}
+                >
+                  微信支付
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPayChannel("alipay")}
+                  className={`rounded-full px-4 py-1.5 transition cursor-pointer ${
+                    payChannel === "alipay"
+                      ? "bg-[#2563EB] text-white shadow-xs"
+                      : "text-[#4E463D]"
+                  }`}
+                >
+                  支付宝
+                </button>
+              </div>
+
+              <div className="mx-auto w-48 h-48 overflow-hidden rounded-2xl border border-[#E5DAC8] bg-[#FAF6F0]">
+                {payChannel === "wechat" ? (
+                  <img
+                    src={qrFallback.wechat ? "/pay/wechat-qr.svg" : "/pay/wechat-qr.png"}
+                    onError={() =>
+                      setQrFallback((prev) => ({ ...prev, wechat: true }))
+                    }
+                    alt="微信收款码"
+                    className="h-full w-full object-contain"
+                  />
+                ) : (
+                  <img
+                    src={qrFallback.alipay ? "/pay/alipay-qr.svg" : "/pay/alipay-qr.png"}
+                    onError={() =>
+                      setQrFallback((prev) => ({ ...prev, alipay: true }))
+                    }
+                    alt="支付宝收款码"
+                    className="h-full w-full object-contain"
+                  />
+                )}
+              </div>
+
+              <p className="mt-2.5 text-xs text-[#4E463D]">
+                请扫码支付{" "}
+                <strong className="text-[#B5382A]">
+                  {selectedPayTier === "designer" ? "￥9.9" : "￥3.9"}
+                </strong>
+                ，付款后发送截图给客服即可获取 6 位解锁码。
+              </p>
+            </div>
+
+            {/* Step 3: Enter Unlock Code */}
+            <div className="mt-4 space-y-2">
+              <label className="block text-xs font-bold text-[#4E463D]">
+                已有解锁码？输入立即去水印下载：
+              </label>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={unlockCode}
+                  onChange={(e) => setUnlockCode(e.target.value)}
+                  placeholder="输入 6 位解锁码（如 SNAP99）"
+                  className="flex-1 rounded-xl border border-[#DDD3C3] bg-white px-3.5 py-2.5 text-sm uppercase tracking-wider text-[#182820] focus:border-[#1B4332] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={isVerifyingCode}
+                  onClick={handleVerifyUnlockCode}
+                  className="rounded-xl bg-[#1B4332] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#143326] transition disabled:opacity-60 cursor-pointer whitespace-nowrap"
+                >
+                  {isVerifyingCode ? "验证中..." : "验证解锁"}
+                </button>
+              </div>
+              {unlockError && (
+                <p className="text-xs font-medium text-[#B5382A]">{unlockError}</p>
+              )}
+            </div>
           </div>
         </div>
       )}
