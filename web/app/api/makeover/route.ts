@@ -38,36 +38,48 @@ async function runDoubaoSeedream(
 ): Promise<string> {
   const baseUrl =
     process.env.ARK_BASE_URL || "https://ark.cn-beijing.volces.com/api/v3";
-  const model = process.env.ARK_IMAGE_MODEL || "doubao-seedream-5-0-flash";
+  const candidates = process.env.ARK_IMAGE_MODEL
+    ? [process.env.ARK_IMAGE_MODEL]
+    : [
+        "doubao-seedream-5-5-261028",
+        "doubao-seedream-5-0-flash-260915",
+        "doubao-seedream-5-0-260128",
+      ];
   const dataUri = `data:${mimeType};base64,${imageBase64}`;
+  let lastError = "Doubao Seedream returned no image.";
 
-  const res = await fetch(`${baseUrl.replace(/\/$/, "")}/images/generations`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      prompt,
-      image: dataUri,
-      size: "1024x1280",
-      response_format: "b64_json",
-      watermark: false,
-    }),
-  });
+  for (const model of candidates) {
+    const res = await fetch(`${baseUrl.replace(/\/$/, "")}/images/generations`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        prompt,
+        image: dataUri,
+        size: "2K",
+        response_format: "b64_json",
+        watermark: false,
+      }),
+    });
 
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    throw new Error(`Doubao Seedream error (${res.status}): ${errText.slice(0, 160)}`);
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      lastError = `Doubao Seedream error (${res.status} on ${model}): ${errText.slice(0, 180)}`;
+      continue;
+    }
+
+    const data = await res.json();
+    const b64 = data?.data?.[0]?.b64_json;
+    const url = data?.data?.[0]?.url;
+    if (b64) return `data:image/png;base64,${b64}`;
+    if (url) return url;
+    lastError = `Doubao Seedream (${model}) returned no image.`;
   }
 
-  const data = await res.json();
-  const b64 = data?.data?.[0]?.b64_json;
-  const url = data?.data?.[0]?.url;
-  if (b64) return `data:image/png;base64,${b64}`;
-  if (url) return url;
-  throw new Error("Doubao Seedream returned no image.");
+  throw new Error(lastError);
 }
 
 async function runGeminiImage(
