@@ -76,42 +76,52 @@ async function runGeminiImage(
   imageBase64: string,
   mimeType: string
 ): Promise<string> {
-  const model = process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image-preview";
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              { inlineData: { mimeType, data: imageBase64 } },
-            ],
-          },
-        ],
-        generationConfig: { responseModalities: ["IMAGE"] },
-      }),
+  const candidates = process.env.GEMINI_IMAGE_MODEL
+    ? [process.env.GEMINI_IMAGE_MODEL]
+    : ["gemini-2.5-flash-image", "gemini-3.1-flash-image"];
+
+  let lastError = "Gemini returned no image.";
+
+  for (const model of candidates) {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType, data: imageBase64 } },
+              ],
+            },
+          ],
+          generationConfig: { responseModalities: ["IMAGE"] },
+        }),
+      }
+    );
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      lastError = `Gemini Image error (${res.status} on ${model}): ${errText.slice(0, 160)}`;
+      continue;
     }
-  );
 
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    throw new Error(`Gemini Image error (${res.status}): ${errText.slice(0, 160)}`);
+    const data = await res.json();
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const imgPart = parts.find(
+      (p: { inlineData?: { data?: string; mimeType?: string } }) => p?.inlineData?.data
+    );
+
+    if (imgPart?.inlineData?.data) {
+      const outMime = imgPart.inlineData.mimeType || "image/png";
+      return `data:${outMime};base64,${imgPart.inlineData.data}`;
+    }
+    lastError = `Gemini (${model}) returned no image.`;
   }
 
-  const data = await res.json();
-  const parts = data?.candidates?.[0]?.content?.parts || [];
-  const imgPart = parts.find(
-    (p: { inlineData?: { data?: string; mimeType?: string } }) => p?.inlineData?.data
-  );
-
-  if (!imgPart?.inlineData?.data) {
-    throw new Error("Gemini returned no image.");
-  }
-  const outMime = imgPart.inlineData.mimeType || "image/png";
-  return `data:${outMime};base64,${imgPart.inlineData.data}`;
+  throw new Error(lastError);
 }
 
 async function runOpenAiImage(
