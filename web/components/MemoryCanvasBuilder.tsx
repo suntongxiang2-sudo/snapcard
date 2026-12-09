@@ -3,6 +3,11 @@
 import { ChangeEvent, useState } from "react";
 import Link from "next/link";
 import MemoryViewer from "@/components/MemoryViewer";
+import {
+  MAKEOVER_STYLES,
+  MakeoverStyleId,
+  requestAiMakeover,
+} from "@/lib/makeoverClient";
 import { encodeMemoryPayload } from "@/lib/memoryShare";
 import {
   ATMOSPHERES,
@@ -144,6 +149,8 @@ export default function MemoryCanvasBuilder() {
   const [shareUrl, setShareUrl] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
   const [copied, setCopied] = useState(false);
+  const [makeoverStyle, setMakeoverStyle] = useState<MakeoverStyleId>("watercolor");
+  const [makeoverBlockId, setMakeoverBlockId] = useState<string | null>(null);
 
   const isZh = lang === "zh";
 
@@ -223,6 +230,20 @@ export default function MemoryCanvasBuilder() {
           : "Could not load that image. Please try a JPG or PNG."
       );
     }
+  }
+
+  async function handlePhotoMakeover(blockId: string, currentUrl: string) {
+    setMakeoverBlockId(blockId);
+    setErrorMsg("");
+    const result = await requestAiMakeover(currentUrl, makeoverStyle);
+    if (result.ok) {
+      updateBlock(blockId, (b) =>
+        b.type === "photo" ? { ...b, imageUrl: result.dataUrl } : b
+      );
+    } else {
+      setErrorMsg(result.error);
+    }
+    setMakeoverBlockId(null);
   }
 
   async function handlePublishLink() {
@@ -604,6 +625,38 @@ export default function MemoryCanvasBuilder() {
                       placeholder={isZh ? "这张照片背后的故事……" : "Story behind this photo..."}
                       className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-sm"
                     />
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#F2EAE0]">
+                      <div className="flex flex-wrap gap-1.5">
+                        {MAKEOVER_STYLES.map((st) => (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() => setMakeoverStyle(st.id)}
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                              makeoverStyle === st.id
+                                ? "bg-[#C9973B] text-white"
+                                : "bg-[#FAF6F0] text-[#564D43] border border-[#E5DAC8]"
+                            }`}
+                          >
+                            {isZh ? st.zh : st.en}
+                          </button>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        disabled={makeoverBlockId === block.id}
+                        onClick={() => handlePhotoMakeover(block.id, block.imageUrl)}
+                        className="rounded-xl bg-[#B5382A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#992C20] transition disabled:opacity-60 cursor-pointer"
+                      >
+                        {makeoverBlockId === block.id
+                          ? isZh
+                            ? "AI 重绘中..."
+                            : "Styling..."
+                          : isZh
+                            ? "✨ AI 氛围重绘"
+                            : "✨ AI Makeover"}
+                      </button>
+                    </div>
                   </div>
                 )}
 

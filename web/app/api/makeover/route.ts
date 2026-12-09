@@ -2,24 +2,176 @@ import { NextResponse } from "next/server";
 
 const STYLE_PROMPTS: Record<string, string> = {
   watercolor:
-    "Transform this photo into a warm, cozy watercolor Christmas greeting card illustration, preserving the subject's exact face and likeness, soft glowing Christmas tree lights in background, no text.",
+    "Transform this photo into a warm, cozy watercolor Christmas greeting card illustration, preserving the exact subject face and likeness, softly glowing Christmas tree bokeh in the background, boutique storybook lighting, no text or watermarks.",
   snowglobe:
-    "Place the subject from this photo inside a charming vintage snowy winter scene with soft falling snowflakes and warm golden fairy lights, keeping the exact likeness, no text.",
+    "Transform this photo into a magical snowy winter portrait with gentle falling snowflakes, pine branches, and warm golden fairy lights, preserving the exact face and likeness, studio quality, no text or watermarks.",
   fireplace:
-    "Transform this photo into a cozy storybook winter portrait beside a softly glowing fireplace with pine garlands and warm holiday sweater tones, keeping the exact likeness, no text.",
+    "Transform this photo into a cozy winter portrait beside a softly glowing fireplace with warm knit textures and pine garlands, preserving the exact face and likeness, cinematic warm lighting, no text or watermarks.",
+  oilpainting:
+    "Transform this photo into a charming classic oil-painting holiday portrait with rich painterly brushstrokes, warm candlelight glow, and timeless festive elegance, preserving the exact face and likeness, no text or watermarks.",
 };
+
+// Simple in-memory IP rate limit to protect API balance (max 5 requests / hour / IP)
+const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+const RATE_LIMIT_MAX = 5;
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const bucket = rateBuckets.get(ip);
+  if (!bucket || now > bucket.resetAt) {
+    rateBuckets.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return true;
+  }
+  if (bucket.count >= RATE_LIMIT_MAX) {
+    return false;
+  }
+  bucket.count += 1;
+  return true;
+}
+
+async function runDoubaoSeedream(
+  apiKey: string,
+  prompt: string,
+  imageBase64: string,
+  mimeType: string
+): Promise<string> {
+  const baseUrl =
+    process.env.ARK_BASE_URL || "https://ark.cn-beijing.volces.com/api/v3";
+  const model = process.env.ARK_IMAGE_MODEL || "doubao-seedream-5-0-flash";
+  const dataUri = `data:${mimeType};base64,${imageBase64}`;
+
+  const res = await fetch(`${baseUrl.replace(/\/$/, "")}/images/generations`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model,
+      prompt,
+      image: dataUri,
+      size: "1024x1280",
+      response_format: "b64_json",
+      watermark: false,
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Doubao Seedream error (${res.status}): ${errText.slice(0, 160)}`);
+  }
+
+  const data = await res.json();
+  const b64 = data?.data?.[0]?.b64_json;
+  const url = data?.data?.[0]?.url;
+  if (b64) return `data:image/png;base64,${b64}`;
+  if (url) return url;
+  throw new Error("Doubao Seedream returned no image.");
+}
+
+async function runGeminiImage(
+  apiKey: string,
+  prompt: string,
+  imageBase64: string,
+  mimeType: string
+): Promise<string> {
+  const model = process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image-preview";
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { text: prompt },
+              { inlineData: { mimeType, data: imageBase64 } },
+            ],
+          },
+        ],
+        generationConfig: { responseModalities: ["IMAGE"] },
+      }),
+    }
+  );
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`Gemini Image error (${res.status}): ${errText.slice(0, 160)}`);
+  }
+
+  const data = await res.json();
+  const parts = data?.candidates?.[0]?.content?.parts || [];
+  const imgPart = parts.find(
+    (p: { inlineData?: { data?: string; mimeType?: string } }) => p?.inlineData?.data
+  );
+
+  if (!imgPart?.inlineData?.data) {
+    throw new Error("Gemini returned no image.");
+  }
+  const outMime = imgPart.inlineData.mimeType || "image/png";
+  return `data:${outMime};base64,${imgPart.inlineData.data}`;
+}
+
+async function runOpenAiImage(
+  apiKey: string,
+  prompt: string,
+  imageBase64: string,
+  mimeType: string
+): Promise<string> {
+  const bytes = Buffer.from(imageBase64, "base64");
+  const blob = new Blob([bytes], { type: mimeType || "image/jpeg" });
+  const form = new FormData();
+  form.append("model", process.env.OPENAI_IMAGE_MODEL || "gpt-image-1");
+  form.append("prompt", prompt);
+  form.append("size", "1024x1536");
+  form.append("image", blob, "photo.jpg");
+
+  const res = await fetch("https://api.openai.com/v1/images/edits", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+    },
+    body: form,
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`OpenAI Image error (${res.status}): ${errText.slice(0, 160)}`);
+  }
+
+  const data = await res.json();
+  const b64 = data?.data?.[0]?.b64_json;
+  const url = data?.data?.[0]?.url;
+  if (b64) return `data:image/png;base64,${b64}`;
+  if (url) return url;
+  throw new Error("OpenAI returned no image.");
+}
 
 export async function POST(request: Request) {
   try {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
+    const arkKey = process.env.ARK_API_KEY;
+    const geminiKey = process.env.GEMINI_API_KEY;
+    const openaiKey = process.env.OPENAI_API_KEY;
+
+    if (!arkKey && !geminiKey && !openaiKey) {
       return NextResponse.json(
         {
           configured: false,
           error:
-            "AI Portrait Makeover needs a GEMINI_API_KEY in web/.env.local. Your 300 DPI Studio Card download already works 100% locally!",
+            "AI Style Makeover is ready! Add any ONE key to web/.env.local (ARK_API_KEY for Doubao Seedream, GEMINI_API_KEY, or OPENAI_API_KEY) to turn it on.",
         },
         { status: 503 }
+      );
+    }
+
+    const forwarded = request.headers.get("x-forwarded-for") || "local";
+    const ip = forwarded.split(",")[0].trim();
+    if (!checkRateLimit(ip)) {
+      return NextResponse.json(
+        { error: "Rate limit reached (5 makeovers/hour). Please try again later." },
+        { status: 429 }
       );
     }
 
@@ -34,54 +186,28 @@ export async function POST(request: Request) {
 
     const prompt = STYLE_PROMPTS[style] || STYLE_PROMPTS.watercolor;
 
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [
-                { text: prompt },
-                { inlineData: { mimeType, data: imageBase64 } },
-              ],
-            },
-          ],
-          generationConfig: { responseModalities: ["IMAGE"] },
-        }),
-      }
-    );
+    let dataUrl = "";
+    let provider = "";
 
-    if (!response.ok) {
-      return NextResponse.json(
-        { error: "Image service is temporarily busy. Please try again in a moment." },
-        { status: 502 }
-      );
+    if (arkKey) {
+      provider = "doubao-seedream";
+      dataUrl = await runDoubaoSeedream(arkKey, prompt, imageBase64, mimeType);
+    } else if (geminiKey) {
+      provider = "gemini";
+      dataUrl = await runGeminiImage(geminiKey, prompt, imageBase64, mimeType);
+    } else if (openaiKey) {
+      provider = "openai";
+      dataUrl = await runOpenAiImage(openaiKey, prompt, imageBase64, mimeType);
     }
 
-    const data = await response.json();
-    const parts = data?.candidates?.[0]?.content?.parts || [];
-    const imgPart = parts.find(
-      (p: { inlineData?: { data?: string; mimeType?: string } }) => p?.inlineData?.data
-    );
-
-    if (!imgPart?.inlineData?.data) {
-      return NextResponse.json(
-        { error: "No image returned. Try another clear photo." },
-        { status: 502 }
-      );
-    }
-
-    const outMime = imgPart.inlineData.mimeType || "image/png";
     return NextResponse.json({
       ok: true,
-      dataUrl: `data:${outMime};base64,${imgPart.inlineData.data}`,
+      provider,
+      dataUrl,
     });
-  } catch {
-    return NextResponse.json(
-      { error: "Something went wrong during photo makeover." },
-      { status: 500 }
-    );
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Something went wrong during photo makeover.";
+    return NextResponse.json({ error: message }, { status: 502 });
   }
 }

@@ -2,6 +2,11 @@
 
 import { ChangeEvent, useEffect, useRef, useState } from "react";
 import { downloadCardPng, ExportCardStyleId } from "@/lib/exportCard";
+import {
+  MAKEOVER_STYLES,
+  MakeoverStyleId,
+  requestAiMakeover,
+} from "@/lib/makeoverClient";
 
 type CardStyle = {
   id: ExportCardStyleId;
@@ -186,6 +191,10 @@ export default function CardStudio() {
   const [exportStatus, setExportStatus] = useState("");
   const [isExporting, setIsExporting] = useState(false);
 
+  const [makeoverStyle, setMakeoverStyle] = useState<MakeoverStyleId>("watercolor");
+  const [isMakeoverLoading, setIsMakeoverLoading] = useState(false);
+  const [makeoverMessage, setMakeoverMessage] = useState("");
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
 
@@ -234,6 +243,20 @@ export default function CardStudio() {
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
+  }
+
+  async function handleAiMakeover() {
+    setIsMakeoverLoading(true);
+    setMakeoverMessage("");
+    const result = await requestAiMakeover(photoUrl, makeoverStyle);
+    if (result.ok) {
+      setPhotoUrl(result.dataUrl);
+      setIsCustomPhoto(true);
+      setMakeoverMessage(`✓ Festive makeover complete (${result.provider})!`);
+    } else {
+      setMakeoverMessage(result.error);
+    }
+    setIsMakeoverLoading(false);
   }
 
   async function handleExport(targetSide: "front" | "back", watermark: boolean) {
@@ -533,6 +556,39 @@ export default function CardStudio() {
                 )}
               </div>
             </div>
+
+            {/* Optional AI Style Makeover */}
+            <div className="mt-3.5 pt-3.5 border-t border-[#E5DAC8] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-1.5">
+                {MAKEOVER_STYLES.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => setMakeoverStyle(st.id)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                      makeoverStyle === st.id
+                        ? "bg-[#C9973B] text-white"
+                        : "bg-white text-[#564D43] border border-[#E5DAC8] hover:border-[#C9973B]"
+                    }`}
+                  >
+                    {st.en}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={isMakeoverLoading}
+                onClick={handleAiMakeover}
+                className="rounded-xl bg-[#B5382A] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#992C20] transition disabled:opacity-60 cursor-pointer"
+              >
+                {isMakeoverLoading ? "Styling..." : "✨ AI Festive Makeover"}
+              </button>
+            </div>
+            {makeoverMessage && (
+              <p className="mt-2 text-[11px] font-medium text-[#1B4332]">
+                {makeoverMessage}
+              </p>
+            )}
           </div>
 
           {/* 2. Occasion Presets */}
