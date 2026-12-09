@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 
+export const maxDuration = 60;
+
 const STYLE_PROMPTS: Record<string, string> = {
   watercolor:
     "Transform this photo into a warm, cozy watercolor Christmas greeting card illustration, preserving the exact subject face and likeness, softly glowing Christmas tree bokeh in the background, boutique storybook lighting, no text or watermarks.",
@@ -62,7 +64,7 @@ async function runDoubaoSeedream(
         prompt,
         image: dataUri,
         size: "2K",
-        response_format: "b64_json",
+        response_format: "url",
         watermark: false,
       }),
     });
