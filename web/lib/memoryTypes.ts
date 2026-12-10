@@ -18,6 +18,8 @@ export type CustomElementsConfig = {
   songTitle?: string;
   songArtist?: string;
   songUrl?: string;
+  voiceAudioUrl?: string;
+  voiceLabel?: string;
   particle: ParticleOverride;
   sealColor: SealColorId;
   sealSymbol: string;

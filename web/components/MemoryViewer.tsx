@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ambientAudio } from "@/lib/ambientAudio";
+import { detectMusicPlatform, extractNeteaseSongId } from "@/lib/musicParser";
 import {
   ATMOSPHERES,
   Lang,
@@ -305,37 +306,85 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
               )}
             </div>
 
-            {/* Optional Custom Song Dedication Card */}
-            {elements.songTitle && (
+            {/* Optional Personal Voice Message / Uploaded Audio Player */}
+            {elements.voiceAudioUrl && (
               <div
-                className={`rounded-2xl border px-5 py-4 flex items-center justify-between gap-3 shadow-md ${atmosphere.cardClass}`}
+                className={`rounded-2xl border p-4 sm:p-5 shadow-md space-y-2.5 ${atmosphere.cardClass}`}
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-lg">
-                    🎵
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-base">
+                    🎙️
                   </span>
-                  <div className="min-w-0">
+                  <div>
                     <p className={`text-[10px] font-bold uppercase tracking-widest ${atmosphere.accentClass}`}>
-                      {isZh ? "专属背景歌单" : "Song For You"}
+                      {isZh ? "专属语音留言" : "Personal Voice Note"}
                     </p>
-                    <p className="truncate text-sm font-semibold">
-                      《{elements.songTitle}》
-                      {elements.songArtist ? ` — ${elements.songArtist}` : ""}
+                    <p className="text-sm font-semibold">
+                      {elements.voiceLabel ||
+                        (isZh ? "点击听一段留给你的声音" : "Tap to listen to a message for you")}
                     </p>
                   </div>
                 </div>
-                {elements.songUrl && /^https?:\/\//i.test(elements.songUrl) && (
-                  <a
-                    href={elements.songUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="shrink-0 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold hover:bg-white/25 transition"
-                  >
-                    {isZh ? "去听原曲 ↗" : "Listen ↗"}
-                  </a>
-                )}
+                <audio
+                  controls
+                  src={elements.voiceAudioUrl}
+                  onPlay={() => {
+                    ambientAudio.stop();
+                    setIsPlayingMusic(false);
+                  }}
+                  className="w-full h-10 rounded-lg"
+                />
               </div>
             )}
+
+            {/* Optional Custom Song Dedication Card (汽水音乐 / 网易云内嵌 / QQ音乐) */}
+            {(elements.songTitle || elements.songUrl) && (() => {
+              const neteaseId = extractNeteaseSongId(elements.songUrl || "");
+              const platform = detectMusicPlatform(elements.songUrl || "");
+              return (
+                <div
+                  className={`rounded-2xl border p-4 sm:p-5 shadow-md space-y-3 ${atmosphere.cardClass}`}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-lg">
+                        🎵
+                      </span>
+                      <div className="min-w-0">
+                        <p className={`text-[10px] font-bold uppercase tracking-widest ${atmosphere.accentClass}`}>
+                          {isZh ? `${platform} · 专属点歌` : `${platform} · Song For You`}
+                        </p>
+                        <p className="truncate text-sm font-semibold">
+                          {elements.songTitle ? `《${elements.songTitle}》` : platform}
+                          {elements.songArtist ? ` — ${elements.songArtist}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                    {elements.songUrl && /^https?:\/\//i.test(elements.songUrl) && (
+                      <a
+                        href={elements.songUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="shrink-0 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold hover:bg-white/25 transition"
+                      >
+                        {isZh ? `去${platform}听 ↗` : "Listen ↗"}
+                      </a>
+                    )}
+                  </div>
+
+                  {neteaseId && (
+                    <iframe
+                      title="NetEase Cloud Music Player"
+                      src={`https://music.163.com/outchain/player?type=2&id=${neteaseId}&auto=0&height=66`}
+                      width="100%"
+                      height="86"
+                      frameBorder="0"
+                      className="rounded-xl bg-white/90"
+                    />
+                  )}
+                </div>
+              );
+            })()}
 
             {contentBlocks.length === 0 && (
               <div className={`rounded-2xl border p-8 text-center text-sm ${atmosphere.cardClass} ${atmosphere.mutedClass}`}>

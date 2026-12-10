@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, useState } from "react";
+import { ChangeEvent, useRef, useState } from "react";
 import Link from "next/link";
 import MemoryViewer from "@/components/MemoryViewer";
 import {
@@ -9,6 +9,7 @@ import {
   requestAiMakeover,
 } from "@/lib/makeoverClient";
 import { encodeMemoryPayload } from "@/lib/memoryShare";
+import { parseMusicShareText } from "@/lib/musicParser";
 import {
   AmbientMusicOption,
   ATMOSPHERES,
@@ -158,6 +159,15 @@ export default function MemoryCanvasBuilder() {
   const [makeoverNotice, setMakeoverNotice] = useState<Record<string, string>>({});
   const [customAiPrompt, setCustomAiPrompt] = useState<Record<string, string>>({});
 
+  const [musicPasteText, setMusicPasteText] = useState("");
+  const [musicParseHint, setMusicParseHint] = useState("");
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [voiceError, setVoiceError] = useState("");
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordTimerRef = useRef<number | null>(null);
+  const recordChunksRef = useRef<Blob[]>([]);
+
   const isZh = lang === "zh";
 
   const elements: CustomElementsConfig = canvas.elements || {
@@ -180,6 +190,112 @@ export default function MemoryCanvasBuilder() {
       },
     }));
     setShareUrl("");
+  }
+
+  function handleSmartMusicParse() {
+    if (!musicPasteText.trim()) return;
+    const parsed = parseMusicShareText(musicPasteText);
+    updateElements({
+      songTitle: parsed.title || elements.songTitle || "",
+      songArtist: parsed.artist || elements.songArtist || "",
+      songUrl: parsed.url || elements.songUrl || "",
+    });
+    setMusicParseHint(
+      isZh
+        ? `✓ 已识别${parsed.platform}${parsed.title ? `：《${parsed.title}》` : ""}${parsed.neteaseId ? "（支持页内直接播放！）" : ""}`
+        : `✓ Detected ${parsed.platform}${parsed.title ? `: ${parsed.title}` : ""}`
+    );
+  }
+
+  async function startVoiceRecording() {
+    setVoiceError("");
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setVoiceError(isZh ? "当前浏览器不支持麦克风录音，可直接上传本地音频。" : "Microphone recording not supported.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : MediaRecorder.isTypeSupported("audio/mp4")
+          ? "audio/mp4"
+          : "";
+      const recorder = new MediaRecorder(
+        stream,
+        mimeType ? { mimeType, audioBitsPerSecond: 32000 } : undefined
+      );
+      recordChunksRef.current = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) recordChunksRef.current.push(e.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        if (recordTimerRef.current) {
+          window.clearInterval(recordTimerRef.current);
+          recordTimerRef.current = null;
+        }
+        const blob = new Blob(recordChunksRef.current, {
+          type: recorder.mimeType || "audio/webm",
+        });
+        if (blob.size > 600 * 1024) {
+          setVoiceError(isZh ? "录音文件超过 600KB，请录短一点（建议 20 秒内）。" : "Recording too large; keep under 20s.");
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          updateElements({
+            voiceAudioUrl: String(reader.result),
+            voiceLabel: elements.voiceLabel || (isZh ? "来自我的专属语音" : "A voice note for you"),
+          });
+        };
+        reader.readAsDataURL(blob);
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsRecording(true);
+      setRecordSeconds(0);
+      recordTimerRef.current = window.setInterval(() => {
+        setRecordSeconds((sec) => {
+          if (sec >= 29) {
+            recorder.stop();
+            setIsRecording(false);
+            return 30;
+          }
+          return sec + 1;
+        });
+      }, 1000);
+    } catch {
+      setVoiceError(isZh ? "无法访问麦克风，请允许麦克风权限或直接上传音频文件。" : "Microphone permission denied.");
+    }
+  }
+
+  function stopVoiceRecording() {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    }
+    setIsRecording(false);
+  }
+
+  function handleAudioFileUpload(e: ChangeEvent<HTMLInputElement>) {
+    setVoiceError("");
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 600 * 1024) {
+      setVoiceError(
+        isZh
+          ? "音频请控制在 600KB 以内（约 15–30 秒片段），确保微信秒开！"
+          : "Keep audio under 600KB (~15-30s clip) for fast loading."
+      );
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      updateElements({
+        voiceAudioUrl: String(reader.result),
+        voiceLabel: file.name.replace(/\.[^.]+$/, ""),
+      });
+    };
+    reader.readAsDataURL(file);
   }
 
   function handleToggleLang() {
@@ -566,13 +682,38 @@ export default function MemoryCanvasBuilder() {
               </div>
             </div>
 
-            {/* Dedicated Song Card (User's Own Song Choice) */}
+            {/* Dedicated Song Card (Smart Paste for 汽水音乐 / 网易云 / QQ音乐) */}
             <div className="space-y-2">
               <p className="text-xs font-semibold text-[#4E463D]">
                 {isZh
-                  ? "2. 指定一首专属歌曲（选填，支持网易云 / QQ 音乐 / Spotify 链接）"
-                  : "2. Dedicate a Specific Song (Optional, Spotify/NetEase link)"}
+                  ? "2. 导入喜欢的音乐（直接粘贴汽水音乐 / 网易云 / QQ 音乐分享文案）"
+                  : "2. Import a Song (Paste share text from Soda/NetEase/QQ/Spotify)"}
               </p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={musicPasteText}
+                  onChange={(e) => setMusicPasteText(e.target.value)}
+                  placeholder={
+                    isZh
+                      ? "粘贴整段汽水音乐/网易云分享文案，点右侧自动识别"
+                      : "Paste full share text or link here..."
+                  }
+                  className="flex-1 rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={handleSmartMusicParse}
+                  className="rounded-xl bg-[#1B4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143326] transition cursor-pointer whitespace-nowrap"
+                >
+                  {isZh ? "一键识别" : "Parse"}
+                </button>
+              </div>
+              {musicParseHint && (
+                <p className="text-[11px] font-semibold text-[#1B4332]">
+                  {musicParseHint}
+                </p>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="text"
@@ -595,11 +736,82 @@ export default function MemoryCanvasBuilder() {
                 onChange={(e) => updateElements({ songUrl: e.target.value })}
                 placeholder={
                   isZh
-                    ? "粘贴歌曲官方分享链接（https://...，收件人可一键跳转听原曲）"
+                    ? "音乐链接（https://...，网易云公开单曲支持页内直播！）"
                     : "Optional music link (https://...)"
                 }
                 className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-xs"
               />
+            </div>
+
+            {/* Personal Voice Note Recorder / Audio Upload */}
+            <div className="space-y-2 rounded-xl border border-dashed border-[#D5C6AE] bg-[#FAF6F0]/70 p-3.5">
+              <p className="text-xs font-semibold text-[#4E463D]">
+                {isZh
+                  ? "🎙️ 定制真心话语音 / 上传音频片段（网页内直接播放）"
+                  : "🎙️ Record Voice Note or Upload Audio Clip (Plays Inline)"}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                {!isRecording ? (
+                  <button
+                    type="button"
+                    onClick={startVoiceRecording}
+                    className="rounded-xl bg-[#B5382A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#992C20] transition cursor-pointer"
+                  >
+                    {isZh ? "🎙️ 开始录音（最长 30 秒）" : "🎙️ Record (max 30s)"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={stopVoiceRecording}
+                    className="rounded-xl bg-[#182820] px-3.5 py-2 text-xs font-semibold text-[#F4D58D] animate-pulse cursor-pointer"
+                  >
+                    {isZh
+                      ? `⏹ 停止录音 (${recordSeconds}s / 30s)`
+                      : `⏹ Stop (${recordSeconds}s / 30s)`}
+                  </button>
+                )}
+
+                <input
+                  type="file"
+                  accept="audio/*"
+                  id="voice-audio-upload"
+                  onChange={handleAudioFileUpload}
+                  className="hidden"
+                />
+                <label
+                  htmlFor="voice-audio-upload"
+                  className="rounded-xl border border-[#D8CEBE] bg-white px-3.5 py-2 text-xs font-semibold text-[#4E463D] hover:bg-[#F3ECE1] transition cursor-pointer"
+                >
+                  {isZh ? "📁 上传音频 (≤600KB)" : "📁 Upload Audio"}
+                </label>
+
+                {elements.voiceAudioUrl && (
+                  <button
+                    type="button"
+                    onClick={() => updateElements({ voiceAudioUrl: "", voiceLabel: "" })}
+                    className="rounded-xl px-2.5 py-2 text-xs font-semibold text-[#B5382A] hover:bg-[#B5382A]/10 cursor-pointer"
+                  >
+                    {isZh ? "删除语音" : "Remove"}
+                  </button>
+                )}
+              </div>
+
+              {elements.voiceAudioUrl && (
+                <div className="space-y-1.5 pt-1">
+                  <input
+                    type="text"
+                    value={elements.voiceLabel || ""}
+                    onChange={(e) => updateElements({ voiceLabel: e.target.value })}
+                    placeholder={isZh ? "语音标题（如：给你的 2027 悄悄话）" : "Voice note label"}
+                    className="w-full rounded-lg border border-[#DDD3C3] bg-white px-3 py-1.5 text-xs"
+                  />
+                  <audio controls src={elements.voiceAudioUrl} className="w-full h-9" />
+                </div>
+              )}
+
+              {voiceError && (
+                <p className="text-[11px] font-medium text-[#B5382A]">{voiceError}</p>
+              )}
             </div>
 
             {/* Custom Falling Particles */}
