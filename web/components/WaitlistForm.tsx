@@ -8,7 +8,7 @@ type Props = {
 };
 
 export default function WaitlistForm({
-  buttonLabel = "Get Early Access",
+  buttonLabel = "订阅上新",
   compact = false,
 }: Props) {
   const [email, setEmail] = useState("");
@@ -30,16 +30,16 @@ export default function WaitlistForm({
 
       if (!res.ok) {
         setStatus("error");
-        setFeedback(data.error || "Please enter a valid email address.");
+        setFeedback(data.error || "请输入有效的邮箱地址。");
         return;
       }
 
       setStatus("success");
-      setFeedback(data.message || "You're on the waitlist!");
+      setFeedback(data.message || "订阅成功！有新主题会第一时间通知你。");
       setEmail("");
     } catch {
       setStatus("error");
-      setFeedback("Network error. Please try again.");
+      setFeedback("网络异常，请稍后再试。");
     }
   }
 
@@ -54,8 +54,8 @@ export default function WaitlistForm({
           required
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="you@example.com"
-          aria-label="Email address"
+          placeholder="输入你的常用邮箱"
+          aria-label="邮箱地址"
           className="flex-1 rounded-xl border border-[#D8CEBE] bg-white px-4 py-3.5 text-sm text-[#1F2421] placeholder:text-[#8A7F70] shadow-xs focus:border-[#1B4332] focus:outline-none"
         />
         <button
@@ -63,7 +63,7 @@ export default function WaitlistForm({
           disabled={status === "loading"}
           className="rounded-xl bg-[#B5382A] px-6 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-[#992C20] transition disabled:opacity-60 cursor-pointer whitespace-nowrap"
         >
-          {status === "loading" ? "Joining..." : buttonLabel}
+          {status === "loading" ? "提交中..." : buttonLabel}
         </button>
       </form>
 

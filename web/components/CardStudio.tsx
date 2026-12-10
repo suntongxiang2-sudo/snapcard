@@ -26,8 +26,8 @@ type CardStyle = {
 const CARD_STYLES: CardStyle[] = [
   {
     id: "gold-foil",
-    name: "Gold Foil",
-    tag: "Bestseller",
+    name: "烫金经典",
+    tag: "人气首选",
     frameClass: "bg-[#FFFDF8] border-[#E4D5BC]",
     innerBorderClass: "ring-1 ring-[#C9973B]/55 ring-inset",
     photoClass: "rounded-lg",
@@ -39,8 +39,8 @@ const CARD_STYLES: CardStyle[] = [
   },
   {
     id: "evergreen-arch",
-    name: "Evergreen Arch",
-    tag: "Boutique",
+    name: "松绿拱门",
+    tag: "精品文艺",
     frameClass: "bg-[#1B4332] border-[#2D6A4F]",
     innerBorderClass: "ring-1 ring-[#D8E2DC]/25 ring-inset",
     photoClass: "rounded-t-[140px] rounded-b-lg",
@@ -52,8 +52,8 @@ const CARD_STYLES: CardStyle[] = [
   },
   {
     id: "cranberry",
-    name: "Festive Cranberry",
-    tag: "Classic",
+    name: "节日绯红",
+    tag: "复古经典",
     frameClass: "bg-[#8E2426] border-[#B8863B]/60",
     innerBorderClass: "ring-1 ring-[#F4D58D]/40 ring-inset",
     photoClass: "rounded-xl",
@@ -65,8 +65,8 @@ const CARD_STYLES: CardStyle[] = [
   },
   {
     id: "polaroid",
-    name: "Cozy Polaroid",
-    tag: "Playful",
+    name: "暖调拍立得",
+    tag: "日系手账",
     frameClass: "bg-white border-[#E5E0D8]",
     innerBorderClass: "",
     photoClass: "rounded-xs",
@@ -78,8 +78,8 @@ const CARD_STYLES: CardStyle[] = [
   },
   {
     id: "postage",
-    name: "Vintage Stamp",
-    tag: "Unique",
+    name: "复古邮票",
+    tag: "独特质感",
     frameClass: "bg-[#F7EFE1] border-dashed border-[#B79D78]",
     innerBorderClass: "ring-2 ring-[#1B4332]/20 ring-inset",
     photoClass: "rounded-md",
@@ -91,8 +91,8 @@ const CARD_STYLES: CardStyle[] = [
   },
   {
     id: "snowfall",
-    name: "Winter Editorial",
-    tag: "Modern",
+    name: "冬日杂志风",
+    tag: "现代满屏",
     frameClass: "bg-[#18222B] border-[#314152]",
     innerBorderClass: "",
     photoClass: "rounded-xl",
@@ -116,35 +116,35 @@ type OccasionPreset = {
 const OCCASIONS: OccasionPreset[] = [
   {
     id: "christmas",
-    label: "Christmas",
+    label: "圣诞节",
     headline: "Merry Christmas!",
-    signature: "Love, Barnaby & the Millers",
+    signature: "愿你冬日温暖 · 来自帧心",
     backNote:
-      "Wishing you cozy evenings, warm cocoa, and a home full of laughter this holiday season. Can't wait to see you in the new year!",
+      "愿你这个冬天有热可可、暖灯光和笑声相伴。新的一年，我们继续一起创造更多美好回忆！",
   },
   {
     id: "newyear",
-    label: "New Year 2027",
+    label: "2027 跨年",
     headline: "Cheers to 2027!",
-    signature: "Warmly, The Miller Family",
+    signature: "新岁顺遂 · 致最好的你",
     backNote:
-      "Here's to fresh adventures, good health, and joyful moments ahead in 2027. Thank you for being such a bright part of our year!",
+      "愿你的 2027 平安喜乐、万事顺意，感谢这一年里你带给我的所有温暖与陪伴！",
   },
   {
     id: "pet",
-    label: "Pet Card",
-    headline: "Paws & Claus!",
-    signature: "Woofs & kisses, Barnaby",
+    label: "宠物纪念",
+    headline: "Paws & Love",
+    signature: "毛孩子与你的专属冬日",
     backNote:
-      "I've been a very good boy all year (mostly). Wishing you endless belly rubs, treats, and festive cheer!",
+      "今年也是乖乖听话的一整年！祝你每天都被温柔与好运包围，零食和拥抱永远管够！",
   },
   {
     id: "birthday",
-    label: "Birthday",
+    label: "生日祝福",
     headline: "Happy Birthday!",
-    signature: "Sending big hugs today",
+    signature: "祝你岁岁欢喜",
     backNote:
-      "Hope your special day is filled with all your favorite people, good cake, and memories worth framing.",
+      "愿你特别的一天被最爱的人、甜甜的蛋糕和值得珍藏的瞬间填满，生日快乐！",
   },
 ];
 
@@ -155,18 +155,18 @@ type FontOption = {
 };
 
 const FONTS: FontOption[] = [
-  { id: "editorial", label: "Editorial", className: "font-display" },
-  { id: "script", label: "Handwritten", className: "font-script" },
-  { id: "luxury", label: "Luxury Serif", className: "font-luxury" },
-  { id: "modern", label: "Modern", className: "font-sans tracking-tight" },
+  { id: "editorial", label: "杂志衬线", className: "font-display" },
+  { id: "script", label: "优雅手写", className: "font-script" },
+  { id: "luxury", label: "复古烫金", className: "font-luxury" },
+  { id: "modern", label: "现代极简", className: "font-sans tracking-tight" },
 ];
 
 const STAMPS = [
-  { id: "none", label: "None", symbol: "" },
-  { id: "star", label: "Gold Star", symbol: "✦" },
-  { id: "snow", label: "Snowflake", symbol: "❄" },
-  { id: "paw", label: "Paw Print", symbol: "🐾" },
-  { id: "heart", label: "Seal", symbol: "♥" },
+  { id: "none", label: "无", symbol: "" },
+  { id: "star", label: "星芒", symbol: "✦" },
+  { id: "snow", label: "雪花", symbol: "❄" },
+  { id: "paw", label: "爪印", symbol: "🐾" },
+  { id: "heart", label: "爱心", symbol: "♥" },
 ];
 
 type UnlockedPlan = "none" | "quick" | "designer";
@@ -263,7 +263,7 @@ export default function CardStudio() {
     if (result.ok) {
       setPhotoUrl(result.dataUrl);
       setIsCustomPhoto(true);
-      setMakeoverMessage(`✓ Festive makeover complete (${result.provider})!`);
+      setMakeoverMessage("✓ AI 氛围重绘完成！");
     } else {
       setMakeoverMessage(result.error);
     }
@@ -313,11 +313,11 @@ export default function CardStudio() {
       });
       setExportStatus(
         watermark
-          ? `Downloaded watermarked ${targetSide} preview PNG.`
-          : `Downloaded 300 DPI watermark-free ${targetSide} card PNG!`
+          ? `已下载带水印的${targetSide === "front" ? "正面" : "背面"}预览 PNG。`
+          : `已下载 300 DPI 无水印${targetSide === "front" ? "正面" : "背面"}高清成品 PNG！`
       );
     } catch {
-      setExportStatus("Export failed. Please try another photo format (JPG/PNG).");
+      setExportStatus("导出失败，请换一张 JPG 或 PNG 照片重试。");
     } finally {
       setIsExporting(false);
     }
@@ -329,10 +329,10 @@ export default function CardStudio() {
       <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-[#EFE7DB]">
         <div>
           <span className="text-xs font-bold uppercase tracking-widest text-[#B5382A]">
-            Live Interactive Studio
+            实时互动工作室
           </span>
           <h2 className="font-display text-xl sm:text-2xl font-semibold text-[#182820]">
-            Design your card &amp; download at 300 DPI
+            自由定制贺卡，导出 300 DPI 高清成品
           </h2>
         </div>
 
@@ -347,7 +347,7 @@ export default function CardStudio() {
                   : "text-[#4E463D] hover:text-[#182820]"
               }`}
             >
-              Front
+              正面
             </button>
             <button
               type="button"
@@ -358,7 +358,7 @@ export default function CardStudio() {
                   : "text-[#4E463D] hover:text-[#182820]"
               }`}
             >
-              Back of Card
+              背面祝福信
             </button>
           </div>
 
@@ -372,7 +372,7 @@ export default function CardStudio() {
                   : "text-[#6B5B4B]"
               }`}
             >
-              5×7&quot;
+              5×7 打印版
             </button>
             <button
               type="button"
@@ -383,7 +383,7 @@ export default function CardStudio() {
                   : "text-[#6B5B4B]"
               }`}
             >
-              Story
+              手机竖屏
             </button>
           </div>
         </div>
@@ -485,7 +485,7 @@ export default function CardStudio() {
                         key={row}
                         className="whitespace-nowrap text-xs font-extrabold tracking-[0.35em] uppercase text-[#1F2421] bg-white/45 px-4 py-1 rounded"
                       >
-                        SNAPCARD PREVIEW · SNAPCARD PREVIEW
+                        帧心预览 · ZHENXIN PREVIEW
                       </div>
                     ))}
                   </div>
@@ -498,7 +498,7 @@ export default function CardStudio() {
                 } ${currentStyle.backBgClass} ${currentStyle.innerBorderClass}`}
               >
                 <div className="flex items-center justify-between text-xs uppercase tracking-[0.2em] opacity-70">
-                  <span className={currentStyle.backTextClass}>Back of Card</span>
+                  <span className={currentStyle.backTextClass}>背面祝福信</span>
                   <span style={{ color: currentStyle.accentColor }}>
                     {currentStamp.symbol || "✦"}
                   </span>
@@ -528,7 +528,7 @@ export default function CardStudio() {
 
                 <div className="text-center text-[10px] tracking-[0.22em] uppercase opacity-55">
                   <span className={currentStyle.backTextClass}>
-                    SNAPCARD · 300 DPI PRINT READY
+                    帧心 ZHENXIN · 300 DPI 高清定制
                   </span>
                 </div>
 
@@ -538,7 +538,7 @@ export default function CardStudio() {
                     className="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.14] -rotate-24"
                   >
                     <span className="whitespace-nowrap text-xs font-extrabold tracking-[0.35em] uppercase text-[#1F2421] bg-white/45 px-4 py-1 rounded">
-                      SNAPCARD PREVIEW
+                      帧心预览 · ZHENXIN
                     </span>
                   </div>
                 )}
@@ -560,10 +560,10 @@ export default function CardStudio() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold text-[#182820]">
-                  1. Upload your own photo
+                  1. 上传你的照片
                 </p>
                 <p className="text-xs text-[#6B5B4B]">
-                  Processed privately in your browser — instant preview.
+                  本地浏览器实时预览，保护照片隐私。
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -579,7 +579,7 @@ export default function CardStudio() {
                   htmlFor="snapcard-photo-upload"
                   className="rounded-xl bg-[#1B4332] px-4 py-2 text-xs font-semibold text-white hover:bg-[#143326] transition cursor-pointer"
                 >
-                  {isCustomPhoto ? "Change Photo" : "Upload Photo"}
+                  {isCustomPhoto ? "更换照片" : "上传照片"}
                 </label>
                 {isCustomPhoto && (
                   <button
@@ -587,7 +587,7 @@ export default function CardStudio() {
                     onClick={resetPhoto}
                     className="rounded-xl border border-[#D8CEBE] bg-white px-3 py-2 text-xs font-semibold text-[#4E463D] hover:bg-[#F3ECE1] transition cursor-pointer"
                   >
-                    Reset
+                    恢复示例图
                   </button>
                 )}
               </div>
@@ -607,7 +607,7 @@ export default function CardStudio() {
                         : "bg-white text-[#564D43] border border-[#E5DAC8] hover:border-[#C9973B]"
                     }`}
                   >
-                    {st.en}
+                    {st.zh}
                   </button>
                 ))}
               </div>
@@ -617,7 +617,7 @@ export default function CardStudio() {
                 onClick={handleAiMakeover}
                 className="rounded-xl bg-[#B5382A] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#992C20] transition disabled:opacity-60 cursor-pointer"
               >
-                {isMakeoverLoading ? "Styling..." : "✨ AI Festive Makeover"}
+                {isMakeoverLoading ? "AI 重绘中..." : "✨ AI 氛围重绘"}
               </button>
             </div>
             {makeoverMessage && (
@@ -630,7 +630,7 @@ export default function CardStudio() {
           {/* 2. Occasion Presets */}
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B] mb-2">
-              2. Occasion
+              2. 选择节日主题
             </p>
             <div className="flex flex-wrap gap-2">
               {OCCASIONS.map((item) => (
@@ -653,7 +653,7 @@ export default function CardStudio() {
           {/* 3. Boutique Card Styles */}
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B] mb-2">
-              3. Boutique Card Design
+              3. 选择精品贺卡版式
             </p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {CARD_STYLES.map((style) => {
@@ -683,7 +683,7 @@ export default function CardStudio() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B] mb-2">
-                4. Font Style
+                4. 标题字体
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {FONTS.map((f) => (
@@ -705,7 +705,7 @@ export default function CardStudio() {
 
             <div>
               <p className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B] mb-2">
-                5. Accent Seal
+                5. 装饰印章
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {STAMPS.map((st) => (
@@ -729,7 +729,7 @@ export default function CardStudio() {
           {/* 6. Live Message Editing */}
           <div className="space-y-2.5">
             <p className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B]">
-              6. Personalize Greeting (Front &amp; Back)
+              6. 编辑正面标题与背面祝福信
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <input
@@ -737,8 +737,8 @@ export default function CardStudio() {
                 value={headline}
                 onChange={(e) => setHeadline(e.target.value)}
                 maxLength={32}
-                placeholder="Front headline"
-                aria-label="Front headline"
+                placeholder="正面大标题（如 Merry Christmas!）"
+                aria-label="正面大标题"
                 className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3.5 py-2.5 text-sm text-[#1F2421] focus:border-[#1B4332] focus:outline-none"
               />
               <input
@@ -746,8 +746,8 @@ export default function CardStudio() {
                 value={signature}
                 onChange={(e) => setSignature(e.target.value)}
                 maxLength={40}
-                placeholder="Signature"
-                aria-label="Signature"
+                placeholder="落款署名"
+                aria-label="落款署名"
                 className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3.5 py-2.5 text-sm text-[#1F2421] focus:border-[#1B4332] focus:outline-none"
               />
             </div>
@@ -759,8 +759,8 @@ export default function CardStudio() {
               }}
               rows={2}
               maxLength={220}
-              placeholder="Write a personal note for the back of the card..."
-              aria-label="Back of card letter"
+              placeholder="在这里写下贺卡背面的走心祝福信……"
+              aria-label="背面祝福信"
               className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3.5 py-2.5 text-sm text-[#1F2421] focus:border-[#1B4332] focus:outline-none"
             />
           </div>

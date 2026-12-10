@@ -22,7 +22,7 @@ export async function POST(request: Request) {
 
     if (!EMAIL_RE.test(rawEmail)) {
       return NextResponse.json(
-        { error: "Please enter a valid email address." },
+        { error: "请输入有效的邮箱地址。" },
         { status: 400 }
       );
     }
@@ -53,12 +53,12 @@ export async function POST(request: Request) {
       ok: true,
       alreadySignedUp,
       message: alreadySignedUp
-        ? "You're already on the list! We'll email you as soon as SnapCard opens."
-        : "You're in! Watch your inbox for early access and your free preview.",
+        ? "你已经在订阅名单里啦！上新主题会第一时间通知你。"
+        : "订阅成功！有新的节日主题我们会第一时间发邮件告诉你。",
     });
   } catch {
     return NextResponse.json(
-      { error: "Something went wrong. Please try again." },
+      { error: "提交失败，请稍后重试。" },
       { status: 500 }
     );
   }
