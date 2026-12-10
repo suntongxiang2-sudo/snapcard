@@ -162,12 +162,17 @@ export default function MemoryCanvasBuilder() {
 
   const [musicPasteText, setMusicPasteText] = useState("");
   const [musicParseHint, setMusicParseHint] = useState("");
+  const [isSearchingMusic, setIsSearchingMusic] = useState(false);
+  const [searchTracks, setSearchTracks] = useState<
+    { id: string; title: string; artist: string; album: string; artwork: string; previewUrl: string }[]
+  >([]);
   const [isRecording, setIsRecording] = useState(false);
   const [recordSeconds, setRecordSeconds] = useState(0);
   const [voiceError, setVoiceError] = useState("");
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordTimerRef = useRef<number | null>(null);
   const recordChunksRef = useRef<Blob[]>([]);
+  const bgmPreviewRef = useRef<HTMLAudioElement | null>(null);
 
   const isZh = lang === "zh";
 
@@ -193,19 +198,62 @@ export default function MemoryCanvasBuilder() {
     setShareUrl("");
   }
 
-  function handleSmartMusicParse() {
-    if (!musicPasteText.trim()) return;
-    const parsed = parseMusicShareText(musicPasteText);
-    updateElements({
-      songTitle: parsed.title || elements.songTitle || "",
-      songArtist: parsed.artist || elements.songArtist || "",
-      songUrl: parsed.url || elements.songUrl || "",
-    });
-    setMusicParseHint(
-      isZh
-        ? `✓ 已识别${parsed.platform}${parsed.title ? `：《${parsed.title}》` : ""}${parsed.neteaseId ? "（支持页内直接播放！）" : ""}`
-        : `✓ Detected ${parsed.platform}${parsed.title ? `: ${parsed.title}` : ""}`
-    );
+  async function handleSmartMusicParse() {
+    const raw = musicPasteText.trim();
+    if (!raw) return;
+    setIsSearchingMusic(true);
+    setMusicParseHint(isZh ? "正在识别歌名并匹配正版背景音乐…" : "Searching matching track...");
+    setSearchTracks([]);
+
+    const parsed = parseMusicShareText(raw);
+    try {
+      const res = await fetch(`/api/music/search?q=${encodeURIComponent(raw)}`);
+      const json = (await res.json().catch(() => null)) as {
+        error?: string;
+        tracks?: {
+          id: string;
+          title: string;
+          artist: string;
+          album: string;
+          artwork: string;
+          previewUrl: string;
+        }[];
+      } | null;
+
+      if (json?.tracks && json.tracks.length > 0) {
+        setSearchTracks(json.tracks);
+        const top = json.tracks[0];
+        updateElements({
+          music: "none",
+          bgmUrl: top.previewUrl,
+          bgmArtwork: top.artwork,
+          songTitle: top.title,
+          songArtist: top.artist,
+          songUrl: parsed.url || elements.songUrl || "",
+        });
+        setMusicParseHint(
+          isZh
+            ? `✓ 已匹配真实背景音《${top.title}》— ${top.artist}（已自动关闭电子合成音）`
+            : `✓ Matched real BGM: ${top.title} — ${top.artist}`
+        );
+      } else {
+        updateElements({
+          songTitle: parsed.title || elements.songTitle || "",
+          songArtist: parsed.artist || elements.songArtist || "",
+          songUrl: parsed.url || elements.songUrl || "",
+        });
+        setMusicParseHint(
+          json?.error ||
+            (isZh
+              ? "曲库暂未匹配到音频，请输入「歌名 歌手」重试或直接上传本地歌曲。"
+              : "No preview matched; try typing song + artist or upload local audio.")
+        );
+      }
+    } catch {
+      setMusicParseHint(isZh ? "匹配服务暂时繁忙，请重试。" : "Search temporarily busy.");
+    } finally {
+      setIsSearchingMusic(false);
+    }
   }
 
   async function startVoiceRecording() {
@@ -695,25 +743,89 @@ export default function MemoryCanvasBuilder() {
                   type="text"
                   value={musicPasteText}
                   onChange={(e) => setMusicPasteText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleSmartMusicParse();
+                    }
+                  }}
                   placeholder={
                     isZh
-                      ? "粘贴整段汽水音乐/网易云分享文案，点右侧自动识别"
-                      : "Paste full share text or link here..."
+                      ? "粘贴汽水/网易云分享文案，或直接搜歌名（如：晴天 周杰伦）"
+                      : "Paste share text or type song name..."
                   }
                   className="flex-1 rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-xs"
                 />
                 <button
                   type="button"
+                  disabled={isSearchingMusic}
                   onClick={handleSmartMusicParse}
-                  className="rounded-xl bg-[#1B4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143326] transition cursor-pointer whitespace-nowrap"
+                  className="rounded-xl bg-[#1B4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143326] transition disabled:opacity-60 cursor-pointer whitespace-nowrap"
                 >
-                  {isZh ? "一键识别" : "Parse"}
+                  {isSearchingMusic
+                    ? isZh
+                      ? "匹配中..."
+                      : "Searching..."
+                    : isZh
+                      ? "🔍 匹配真实背景音"
+                      : "🔍 Match BGM"}
                 </button>
               </div>
               {musicParseHint && (
                 <p className="text-[11px] font-semibold text-[#1B4332]">
                   {musicParseHint}
                 </p>
+              )}
+              {searchTracks.length > 0 && (
+                <div className="space-y-1 max-h-40 overflow-y-auto rounded-xl border border-[#E5DAC8] bg-[#FAF6F0] p-2">
+                  {searchTracks.map((tr) => {
+                    const selected = elements.bgmUrl === tr.previewUrl;
+                    return (
+                      <button
+                        key={tr.id}
+                        type="button"
+                        onClick={() =>
+                          updateElements({
+                            music: "none",
+                            bgmUrl: tr.previewUrl,
+                            bgmArtwork: tr.artwork,
+                            songTitle: tr.title,
+                            songArtist: tr.artist,
+                          })
+                        }
+                        className={`flex w-full items-center gap-2 rounded-lg p-1.5 text-left text-xs transition cursor-pointer ${
+                          selected ? "bg-[#1B4332]/12 ring-1 ring-[#1B4332]" : "bg-white hover:bg-white/80"
+                        }`}
+                      >
+                        {tr.artwork && (
+                          <img src={tr.artwork} alt={tr.title} className="h-7 w-7 rounded object-cover" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-semibold text-[#182820]">{tr.title}</p>
+                          <p className="truncate text-[10px] text-[#6B5B4B]">{tr.artist}</p>
+                        </div>
+                        <span className="text-[10px] font-bold text-[#1B4332]">
+                          {selected ? "已选用 ✓" : "选用"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {elements.bgmUrl && (
+                <div className="rounded-xl border border-[#1B4332]/20 bg-[#FAF6F0] p-2 space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#1B4332]">
+                    <span className="truncate">🎵 当前真实背景音：《{elements.songTitle}》</span>
+                    <button
+                      type="button"
+                      onClick={() => updateElements({ bgmUrl: "", bgmArtwork: "" })}
+                      className="text-[#B5382A] hover:underline cursor-pointer"
+                    >
+                      移除
+                    </button>
+                  </div>
+                  <audio ref={bgmPreviewRef} controls loop src={elements.bgmUrl} className="w-full h-8" />
+                </div>
               )}
               <div className="grid grid-cols-2 gap-2">
                 <input
@@ -810,19 +922,34 @@ export default function MemoryCanvasBuilder() {
                     controls
                     src={elements.voiceAudioUrl}
                     onPlay={() => {
-                      if (elements.music && elements.music !== "none") {
+                      if (elements.bgmUrl && bgmPreviewRef.current) {
+                        bgmPreviewRef.current.volume = 0.22;
+                        bgmPreviewRef.current.play().catch(() => {});
+                      } else if (elements.music && elements.music !== "none") {
                         ambientAudio.play(elements.music, 0.055);
                       }
                     }}
-                    onPause={() => ambientAudio.stop()}
-                    onEnded={() => ambientAudio.stop()}
+                    onPause={() => {
+                      if (bgmPreviewRef.current) {
+                        bgmPreviewRef.current.volume = 0.75;
+                        bgmPreviewRef.current.pause();
+                      }
+                      ambientAudio.stop();
+                    }}
+                    onEnded={() => {
+                      if (bgmPreviewRef.current) {
+                        bgmPreviewRef.current.volume = 0.75;
+                        bgmPreviewRef.current.pause();
+                      }
+                      ambientAudio.stop();
+                    }}
                     className="w-full h-9"
                   />
-                  {elements.music && elements.music !== "none" && (
+                  {(elements.bgmUrl || (elements.music && elements.music !== "none")) && (
                     <p className="text-[11px] text-[#1B4332]">
                       {isZh
-                        ? "✨ 混声已开启：点播放可试听「人声 + 背景轻音乐自动调柔垫底」效果"
-                        : "✨ Mix enabled: preview plays your voice softly over the ambient track"}
+                        ? `✨ 混声已开启：点播放可试听「人声 + ${elements.bgmUrl && elements.songTitle ? `《${elements.songTitle}》` : "背景音乐"}自动调柔垫底」效果`
+                        : "✨ Mix enabled: preview plays your voice softly over the background music"}
                     </p>
                   )}
                 </div>

@@ -15,6 +15,8 @@ export type AmbientMusicOption = "none" | "music-box" | "warm-piano" | "fireplac
 
 export type CustomElementsConfig = {
   music: AmbientMusicOption;
+  bgmUrl?: string;
+  bgmArtwork?: string;
   songTitle?: string;
   songArtist?: string;
   songUrl?: string;

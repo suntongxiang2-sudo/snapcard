@@ -209,10 +209,16 @@ export default function CardStudio() {
   });
   const [copiedContact, setCopiedContact] = useState(false);
 
-  // Music, Qishui/NetEase share parser, voice recording & mixing
-  const [bgMusic, setBgMusic] = useState<AmbientMusicId>("warm-piano");
+  // Real song search (Qishui/NetEase paste or song name), local BGM upload, voice recording & 2-track mixing
+  const [bgMusic, setBgMusic] = useState<AmbientMusicId>("none");
+  const [bgmUrl, setBgmUrl] = useState("");
+  const [bgmArtwork, setBgmArtwork] = useState("");
   const [musicPasteText, setMusicPasteText] = useState("");
   const [musicParseHint, setMusicParseHint] = useState("");
+  const [isSearchingMusic, setIsSearchingMusic] = useState(false);
+  const [searchTracks, setSearchTracks] = useState<
+    { id: string; title: string; artist: string; album: string; artwork: string; previewUrl: string }[]
+  >([]);
   const [songTitle, setSongTitle] = useState("");
   const [songArtist, setSongArtist] = useState("");
   const [songUrl, setSongUrl] = useState("");
@@ -230,10 +236,13 @@ export default function CardStudio() {
   const objectUrlRef = useRef<string | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const recordTimerRef = useRef<number | null>(null);
+  const bgmPreviewRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
+    const bgmEl = bgmPreviewRef.current;
     return () => {
       ambientAudio.stop();
+      if (bgmEl) bgmEl.pause();
       if (recordTimerRef.current) {
         window.clearInterval(recordTimerRef.current);
       }
@@ -249,20 +258,83 @@ export default function CardStudio() {
   const currentStamp = STAMPS.find((s) => s.id === stampId) || STAMPS[0];
   const isUnlocked = unlockedPlan !== "none";
 
-  function handleSmartMusicParse() {
-    const parsed = parseMusicShareText(musicPasteText);
-    if (!parsed) {
-      setMusicParseHint("请先粘贴一段汽水音乐 / 网易云 / QQ 音乐的分享文案或链接。");
+  async function handleSearchRealMusic() {
+    const raw = musicPasteText.trim();
+    if (!raw) {
+      setMusicParseHint("请输入歌名（如：晴天 周杰伦）或粘贴汽水/网易云分享文案。");
       return;
     }
-    if (parsed.title) setSongTitle(parsed.title);
-    if (parsed.artist) setSongArtist(parsed.artist);
-    if (parsed.url) setSongUrl(parsed.url);
-    setMusicParseHint(
-      parsed.neteaseId
-        ? `✓ 已识别 ${parsed.platform} 歌曲！生成有声短链后支持页内直接播放`
-        : `✓ 已识别 ${parsed.platform} 歌曲${parsed.title ? `《${parsed.title}》` : ""}！`
-    );
+    setIsSearchingMusic(true);
+    setMusicParseHint("正在识别歌名并匹配正版背景音频…");
+    setSearchTracks([]);
+
+    // Also keep parsed link info as fallback
+    const localParsed = parseMusicShareText(raw);
+    if (localParsed?.url) setSongUrl(localParsed.url);
+
+    try {
+      const res = await fetch(`/api/music/search?q=${encodeURIComponent(raw)}`);
+      const json = (await res.json().catch(() => null)) as {
+        query?: string;
+        error?: string;
+        tracks?: {
+          id: string;
+          title: string;
+          artist: string;
+          album: string;
+          artwork: string;
+          previewUrl: string;
+        }[];
+      } | null;
+
+      if (json?.tracks && json.tracks.length > 0) {
+        setSearchTracks(json.tracks);
+        const top = json.tracks[0];
+        setBgmUrl(top.previewUrl);
+        setBgmArtwork(top.artwork);
+        setSongTitle(top.title);
+        setSongArtist(top.artist);
+        setBgMusic("none");
+        ambientAudio.stop();
+        setMusicParseHint(
+          `✓ 已自动匹配《${top.title}》— ${top.artist} 为贺卡真实背景音乐（不跳外部 App）！`
+        );
+      } else {
+        setMusicParseHint(
+          json?.error ||
+            "曲库暂未匹配到这首歌，建议直接输入「歌名 歌手」重试，或点击下方上传本地音频。"
+        );
+      }
+    } catch {
+      setMusicParseHint("搜索服务暂时繁忙，请重试或上传本地音频。");
+    } finally {
+      setIsSearchingMusic(false);
+    }
+  }
+
+  function handleLocalBgmUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setMusicParseHint("");
+    if (file.size > 600 * 1024) {
+      setMusicParseHint("背景音乐片段请控制在 600KB 以内（约 30~60 秒），保证微信秒开。");
+      e.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setBgmUrl(reader.result);
+        setBgmArtwork("");
+        setSongTitle(file.name.replace(/\.[^.]+$/, ""));
+        setSongArtist("本地上传背景乐");
+        setBgMusic("none");
+        ambientAudio.stop();
+        setMusicParseHint("✓ 已将你上传的音频设为贺卡背景音乐！");
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
   }
 
   async function startVoiceRecording() {
@@ -383,7 +455,9 @@ export default function CardStudio() {
         title: headline || "写给你的专属贺卡",
         atmosphere,
         elements: {
-          music: bgMusic,
+          music: bgmUrl ? "none" : bgMusic,
+          bgmUrl: bgmUrl || undefined,
+          bgmArtwork: bgmArtwork || undefined,
           particle: "auto",
           sealColor: "crimson",
           sealSymbol: currentStamp.symbol || "✦",
@@ -978,79 +1052,153 @@ export default function CardStudio() {
             />
           </div>
 
-          {/* 7. Music Import, Voice Recording & Mixing */}
+          {/* 7. Real Song BGM Search / Local BGM + Voice Recording 2-Track Mix */}
           <div className="space-y-3 rounded-2xl border border-dashed border-[#CBBBA3] bg-[#FAF6F0] p-4">
             <p className="text-xs font-bold uppercase tracking-wider text-[#B5382A]">
-              7. 添加背景音乐 / 导入歌单 / 真心话语音混声
+              7. 设置真实背景音乐 + 真心话语音双轨混声
             </p>
 
-            {/* Built-in Ambient Music */}
-            <div className="flex flex-wrap gap-1.5">
-              {(
-                [
-                  { id: "warm-piano", label: "🎹 治愈钢琴" },
-                  { id: "music-box", label: "🎵 暖冬八音盒" },
-                  { id: "fireplace", label: "🔥 壁炉暖音" },
-                  { id: "none", label: "🔇 无背景乐" },
-                ] as { id: AmbientMusicId; label: string }[]
-              ).map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setBgMusic(m.id)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                    bgMusic === m.id
-                      ? "bg-[#1B4332] text-white"
-                      : "bg-white text-[#4E463D] border border-[#E5DAC8]"
-                  }`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Paste 汽水音乐 / 网易云 / QQ音乐 */}
-            <div className="space-y-1.5">
+            {/* Step 7A: Paste Qishui/NetEase/QQ Share Text OR Type Song Name -> Match Real Audio */}
+            <div className="space-y-2">
               <div className="flex gap-2">
                 <input
                   type="text"
                   value={musicPasteText}
                   onChange={(e) => setMusicPasteText(e.target.value)}
-                  placeholder="粘贴汽水音乐 / 网易云 / QQ 音乐分享文案或链接"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleSearchRealMusic();
+                    }
+                  }}
+                  placeholder="粘贴汽水/网易云分享文案，或直接搜歌名（如：晴天 周杰伦）"
                   className="flex-1 rounded-xl border border-[#DDD3C3] bg-white px-3 py-2 text-xs"
                 />
                 <button
                   type="button"
-                  onClick={handleSmartMusicParse}
-                  className="rounded-xl bg-[#1B4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143326] transition cursor-pointer whitespace-nowrap"
+                  disabled={isSearchingMusic}
+                  onClick={handleSearchRealMusic}
+                  className="rounded-xl bg-[#1B4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143326] transition disabled:opacity-60 cursor-pointer whitespace-nowrap"
                 >
-                  一键识别
+                  {isSearchingMusic ? "匹配中..." : "🔍 匹配真实背景音"}
                 </button>
               </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="file"
+                  accept="audio/*"
+                  id="studio-bgm-upload"
+                  onChange={handleLocalBgmUpload}
+                  className="hidden"
+                />
+                <label
+                  htmlFor="studio-bgm-upload"
+                  className="rounded-lg border border-[#D8CEBE] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#4E463D] hover:bg-[#F3ECE1] transition cursor-pointer"
+                >
+                  📁 或上传本地歌曲当背景音 (≤600KB)
+                </label>
+                {bgmUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (bgmPreviewRef.current) bgmPreviewRef.current.pause();
+                      setBgmUrl("");
+                      setBgmArtwork("");
+                      setSongTitle("");
+                      setSongArtist("");
+                      setSearchTracks([]);
+                      setMusicParseHint("");
+                    }}
+                    className="text-[11px] font-semibold text-[#B5382A] hover:underline cursor-pointer"
+                  >
+                    移除当前背景歌
+                  </button>
+                )}
+              </div>
+
               {musicParseHint && (
                 <p className="text-[11px] font-semibold text-[#1B4332]">{musicParseHint}</p>
               )}
-              {(songTitle || songUrl) && (
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    value={songTitle}
-                    onChange={(e) => setSongTitle(e.target.value)}
-                    placeholder="歌名"
-                    className="rounded-lg border border-[#DDD3C3] bg-white px-2.5 py-1.5 text-xs"
-                  />
-                  <input
-                    type="text"
-                    value={songArtist}
-                    onChange={(e) => setSongArtist(e.target.value)}
-                    placeholder="歌手"
-                    className="rounded-lg border border-[#DDD3C3] bg-white px-2.5 py-1.5 text-xs"
+
+              {/* Matched Track Picker */}
+              {searchTracks.length > 0 && (
+                <div className="space-y-1.5 max-h-44 overflow-y-auto rounded-xl border border-[#E5DAC8] bg-white p-2">
+                  {searchTracks.map((tr) => {
+                    const selected = bgmUrl === tr.previewUrl;
+                    return (
+                      <button
+                        key={tr.id}
+                        type="button"
+                        onClick={() => {
+                          setBgmUrl(tr.previewUrl);
+                          setBgmArtwork(tr.artwork);
+                          setSongTitle(tr.title);
+                          setSongArtist(tr.artist);
+                          setBgMusic("none");
+                          ambientAudio.stop();
+                          setMusicParseHint(`✓ 已选中《${tr.title}》— ${tr.artist} 作为背景音乐`);
+                        }}
+                        className={`flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition cursor-pointer ${
+                          selected
+                            ? "bg-[#1B4332]/10 ring-1 ring-[#1B4332]"
+                            : "hover:bg-[#FAF6F0]"
+                        }`}
+                      >
+                        {tr.artwork && (
+                          <img
+                            src={tr.artwork}
+                            alt={tr.title}
+                            className="h-8 w-8 rounded-md object-cover shrink-0"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-semibold text-[#182820]">
+                            {tr.title}
+                          </p>
+                          <p className="truncate text-[10px] text-[#6B5B4B]">
+                            {tr.artist} {tr.album ? `· ${tr.album}` : ""}
+                          </p>
+                        </div>
+                        <span className="text-[10px] font-bold text-[#1B4332] shrink-0">
+                          {selected ? "已设为背景音 ✓" : "选用"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Current Real BGM Preview Player */}
+              {bgmUrl && (
+                <div className="rounded-xl border border-[#1B4332]/20 bg-white p-2.5 space-y-1.5">
+                  <div className="flex items-center gap-2">
+                    {bgmArtwork && (
+                      <img
+                        src={bgmArtwork}
+                        alt={songTitle}
+                        className="h-8 w-8 rounded-full object-cover shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-bold text-[#182820]">
+                        🎵 当前背景音乐：{songTitle ? `《${songTitle}》` : "已上传音频"}
+                        {songArtist ? ` — ${songArtist}` : ""}
+                      </p>
+                    </div>
+                  </div>
+                  <audio
+                    ref={bgmPreviewRef}
+                    controls
+                    loop
+                    src={bgmUrl}
+                    className="w-full h-8"
                   />
                 </div>
               )}
             </div>
 
-            {/* Record Voice or Upload Local Audio (with Auto-Ducking Mix Preview) */}
+            {/* Step 7B: Record Voice or Upload Voice Note (2-Track Mix with Real BGM!) */}
             <div className="space-y-2 pt-2 border-t border-[#E5DAC8]">
               <div className="flex flex-wrap items-center gap-2">
                 {!isRecording ? (
@@ -1082,20 +1230,20 @@ export default function CardStudio() {
                   htmlFor="studio-audio-upload"
                   className="rounded-xl border border-[#D8CEBE] bg-white px-3.5 py-2 text-xs font-semibold text-[#4E463D] hover:bg-[#F3ECE1] transition cursor-pointer"
                 >
-                  📁 上传音乐/语音 (≤600KB)
+                  📁 上传语音文件 (≤600KB)
                 </label>
 
                 {voiceAudioUrl && (
                   <button
                     type="button"
                     onClick={() => {
-                      ambientAudio.stop();
+                      if (bgmPreviewRef.current) bgmPreviewRef.current.pause();
                       setVoiceAudioUrl("");
                       setVoiceLabel("");
                     }}
                     className="rounded-xl px-2.5 py-1.5 text-xs font-semibold text-[#B5382A] hover:bg-[#B5382A]/10 cursor-pointer"
                   >
-                    删除音频
+                    删除语音
                   </button>
                 )}
               </div>
@@ -1106,17 +1254,28 @@ export default function CardStudio() {
                     controls
                     src={voiceAudioUrl}
                     onPlay={() => {
-                      if (bgMusic !== "none") {
-                        ambientAudio.play(bgMusic, 0.055);
+                      if (bgmUrl && bgmPreviewRef.current) {
+                        bgmPreviewRef.current.volume = 0.22;
+                        bgmPreviewRef.current.play().catch(() => {});
                       }
                     }}
-                    onPause={() => ambientAudio.stop()}
-                    onEnded={() => ambientAudio.stop()}
+                    onPause={() => {
+                      if (bgmPreviewRef.current) {
+                        bgmPreviewRef.current.volume = 0.75;
+                        bgmPreviewRef.current.pause();
+                      }
+                    }}
+                    onEnded={() => {
+                      if (bgmPreviewRef.current) {
+                        bgmPreviewRef.current.volume = 0.75;
+                        bgmPreviewRef.current.pause();
+                      }
+                    }}
                     className="w-full h-9"
                   />
-                  {bgMusic !== "none" && (
+                  {bgmUrl && (
                     <p className="text-[11px] text-[#1B4332]">
-                      ✨ 混声已开启：点播放可直接试听「人声 + 背景轻音乐自动调柔垫底」
+                      ✨ 双轨真混声已就绪：点播放直接试听「你的声音 + 《{songTitle}》自动压低垫底」
                     </p>
                   )}
                 </div>

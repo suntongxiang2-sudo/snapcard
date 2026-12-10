@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ambientAudio } from "@/lib/ambientAudio";
 import { detectMusicPlatform, extractNeteaseSongId } from "@/lib/musicParser";
@@ -60,28 +60,71 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
   const [mixWithMusic, setMixWithMusic] = useState(true);
   const [isVoicePlaying, setIsVoicePlaying] = useState(false);
   const [revealedSecrets, setRevealedSecrets] = useState<Record<string, boolean>>({});
+  const bgmAudioRef = useRef<HTMLAudioElement | null>(null);
+
+  const hasRealBgm = Boolean(elements.bgmUrl);
+  const hasAnyBgm = hasRealBgm || Boolean(elements.music && elements.music !== "none");
 
   useEffect(() => {
+    const bgm = bgmAudioRef.current;
     return () => {
       ambientAudio.stop();
+      if (bgm) {
+        bgm.pause();
+      }
     };
   }, []);
 
+  function startBgm(ducked = false) {
+    if (hasRealBgm && bgmAudioRef.current) {
+      ambientAudio.stop();
+      bgmAudioRef.current.volume = ducked ? 0.2 : 0.75;
+      bgmAudioRef.current
+        .play()
+        .then(() => setIsPlayingMusic(true))
+        .catch(() => {});
+      return;
+    }
+    if (elements.music && elements.music !== "none") {
+      if (!ambientAudio.isPlaying()) {
+        ambientAudio.play(elements.music, ducked ? 0.055 : 0.16);
+      } else {
+        ambientAudio.setVolume(ducked ? 0.055 : 0.16);
+      }
+      setIsPlayingMusic(true);
+    }
+  }
+
+  function stopBgm() {
+    if (bgmAudioRef.current) {
+      bgmAudioRef.current.pause();
+    }
+    ambientAudio.stop();
+    setIsPlayingMusic(false);
+  }
+
+  function restoreBgmVolume() {
+    if (hasRealBgm && bgmAudioRef.current && !bgmAudioRef.current.paused) {
+      bgmAudioRef.current.volume = 0.75;
+      return;
+    }
+    if (ambientAudio.isPlaying()) {
+      ambientAudio.setVolume(0.16);
+    }
+  }
+
   function handleOpenEnvelope() {
     setOpened(true);
-    if (elements.music && elements.music !== "none") {
-      ambientAudio.play(elements.music);
-      setIsPlayingMusic(true);
+    if (hasAnyBgm) {
+      startBgm(false);
     }
   }
 
   function toggleMusic() {
     if (isPlayingMusic) {
-      ambientAudio.stop();
-      setIsPlayingMusic(false);
-    } else if (elements.music && elements.music !== "none") {
-      ambientAudio.play(elements.music);
-      setIsPlayingMusic(true);
+      stopBgm();
+    } else if (hasAnyBgm) {
+      startBgm(isVoicePlaying && mixWithMusic);
     }
   }
 
@@ -104,13 +147,27 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
           : "min-h-screen"
       }`}
     >
+      {/* Hidden Real BGM Audio Element (loops smoothly & auto-ducks during voice playback) */}
+      {elements.bgmUrl && (
+        <audio
+          ref={bgmAudioRef}
+          src={elements.bgmUrl}
+          loop
+          playsInline
+          preload="auto"
+          onPlay={() => setIsPlayingMusic(true)}
+          onPause={() => setIsPlayingMusic(false)}
+          className="hidden"
+        />
+      )}
+
       {/* Top-Right Floating Controls (Audio + Language) */}
       <div
         className={`${
           embedded ? "absolute top-3.5 right-3.5" : "fixed top-4 right-4"
         } z-30 flex items-center gap-2`}
       >
-        {elements.music && elements.music !== "none" && (
+        {hasAnyBgm && (
           <button
             type="button"
             onClick={toggleMusic}
@@ -118,7 +175,7 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
           >
             {isPlayingMusic
               ? isZh
-                ? "🔊 音乐播放中"
+                ? `🔊 ${elements.songTitle ? `《${elements.songTitle}》` : "音乐播放中"}`
                 : "🔊 Music On"
               : isZh
                 ? "🔇 点此放音乐"
@@ -297,8 +354,7 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
                 <button
                   type="button"
                   onClick={() => {
-                    ambientAudio.stop();
-                    setIsPlayingMusic(false);
+                    stopBgm();
                     setOpened(false);
                   }}
                   className="mt-2 text-[11px] underline opacity-65 hover:opacity-100 cursor-pointer"
@@ -328,7 +384,7 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
                       </p>
                     </div>
                   </div>
-                  {elements.music && elements.music !== "none" && (
+                  {hasAnyBgm && (
                     <button
                       type="button"
                       onClick={() => {
@@ -336,15 +392,9 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
                         setMixWithMusic(next);
                         if (isVoicePlaying) {
                           if (next) {
-                            if (!ambientAudio.isPlaying()) {
-                              ambientAudio.play(elements.music!, 0.055);
-                              setIsPlayingMusic(true);
-                            } else {
-                              ambientAudio.setVolume(0.055);
-                            }
+                            startBgm(true);
                           } else {
-                            ambientAudio.stop();
-                            setIsPlayingMusic(false);
+                            stopBgm();
                           }
                         }
                       }}
@@ -369,48 +419,38 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
                   src={elements.voiceAudioUrl}
                   onPlay={() => {
                     setIsVoicePlaying(true);
-                    if (mixWithMusic && elements.music && elements.music !== "none") {
-                      if (!ambientAudio.isPlaying()) {
-                        ambientAudio.play(elements.music, 0.055);
-                        setIsPlayingMusic(true);
-                      } else {
-                        ambientAudio.setVolume(0.055);
-                      }
+                    if (mixWithMusic && hasAnyBgm) {
+                      startBgm(true);
                     } else {
-                      ambientAudio.stop();
-                      setIsPlayingMusic(false);
+                      stopBgm();
                     }
                   }}
                   onPause={() => {
                     setIsVoicePlaying(false);
-                    if (ambientAudio.isPlaying()) {
-                      ambientAudio.setVolume(0.16);
-                    }
+                    restoreBgmVolume();
                   }}
                   onEnded={() => {
                     setIsVoicePlaying(false);
-                    if (ambientAudio.isPlaying()) {
-                      ambientAudio.setVolume(0.16);
-                    }
+                    restoreBgmVolume();
                   }}
                   className="w-full h-10 rounded-lg"
                 />
-                {elements.music && elements.music !== "none" && mixWithMusic && (
+                {hasAnyBgm && mixWithMusic && (
                   <p className={`text-[11px] ${atmosphere.mutedClass}`}>
                     {isVoicePlaying
                       ? isZh
-                        ? "✨ 正在与背景轻音乐温柔混声播放中…"
-                        : "✨ Mixing softly with ambient soundtrack..."
+                        ? `✨ 正在与${elements.songTitle ? `《${elements.songTitle}》` : "背景音乐"}温柔混声播放中…`
+                        : "✨ Mixing softly with background music..."
                       : isZh
-                        ? "✨ 播放语音时，背景轻音乐会自动调柔垫底混声"
-                        : "✨ Ambient music softens automatically while voice plays"}
+                        ? `✨ 播放语音时，${elements.songTitle ? `《${elements.songTitle}》` : "背景音乐"}会自动调柔垫底混声`
+                        : "✨ Background music softens automatically while voice plays"}
                   </p>
                 )}
               </div>
             )}
 
-            {/* Optional Custom Song Dedication Card (汽水音乐 / 网易云内嵌 / QQ音乐) */}
-            {(elements.songTitle || elements.songUrl) && (() => {
+            {/* Optional Custom Song Card (Plays Real Matched BGM Inline!) */}
+            {(elements.bgmUrl || elements.songTitle || elements.songUrl) && (() => {
               const neteaseId = extractNeteaseSongId(elements.songUrl || "");
               const platform = detectMusicPlatform(elements.songUrl || "");
               return (
@@ -419,12 +459,29 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
                 >
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-lg">
-                        🎵
-                      </span>
+                      {elements.bgmArtwork ? (
+                        <img
+                          src={elements.bgmArtwork}
+                          alt={elements.songTitle || "Album cover"}
+                          className={`h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-white/30 ${
+                            isPlayingMusic ? "animate-spin" : ""
+                          }`}
+                          style={isPlayingMusic ? { animationDuration: "12s" } : undefined}
+                        />
+                      ) : (
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-lg">
+                          🎵
+                        </span>
+                      )}
                       <div className="min-w-0">
                         <p className={`text-[10px] font-bold uppercase tracking-widest ${atmosphere.accentClass}`}>
-                          {isZh ? `${platform} · 专属点歌` : `${platform} · Song For You`}
+                          {elements.bgmUrl
+                            ? isZh
+                              ? "专属背景音乐 · 页内直播"
+                              : "Background Song · Playing Inline"
+                            : isZh
+                              ? `${platform} · 专属点歌`
+                              : `${platform} · Song For You`}
                         </p>
                         <p className="truncate text-sm font-semibold">
                           {elements.songTitle ? `《${elements.songTitle}》` : platform}
@@ -432,19 +489,36 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
                         </p>
                       </div>
                     </div>
-                    {elements.songUrl && /^https?:\/\//i.test(elements.songUrl) && (
-                      <a
-                        href={elements.songUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="shrink-0 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold hover:bg-white/25 transition"
+                    {elements.bgmUrl ? (
+                      <button
+                        type="button"
+                        onClick={toggleMusic}
+                        className="shrink-0 rounded-full bg-white/20 px-3.5 py-1.5 text-xs font-semibold hover:bg-white/30 transition cursor-pointer"
                       >
-                        {isZh ? `去${platform}听 ↗` : "Listen ↗"}
-                      </a>
+                        {isPlayingMusic
+                          ? isZh
+                            ? "⏸ 暂停"
+                            : "⏸ Pause"
+                          : isZh
+                            ? "▶ 播放"
+                            : "▶ Play"}
+                      </button>
+                    ) : (
+                      elements.songUrl &&
+                      /^https?:\/\//i.test(elements.songUrl) && (
+                        <a
+                          href={elements.songUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="shrink-0 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold hover:bg-white/25 transition"
+                        >
+                          {isZh ? `去${platform}听 ↗` : "Listen ↗"}
+                        </a>
+                      )
                     )}
                   </div>
 
-                  {neteaseId && (
+                  {!elements.bgmUrl && neteaseId && (
                     <iframe
                       title="NetEase Cloud Music Player"
                       src={`https://music.163.com/outchain/player?type=2&id=${neteaseId}&auto=0&height=66`}
