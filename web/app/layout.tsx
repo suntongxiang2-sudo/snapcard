@@ -32,15 +32,15 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "SnapCard — 30 秒定制精致节日与宠物贺卡（￥3.9 / ￥9.9 一次买断）",
+  title: "帧心 — 专属记忆画布与 AI 氛围贺卡（￥3.9 / ￥9.9 一次买断）",
   description:
-    "上传照片，30 秒定制高质感节日与宠物贺卡及自由记忆画布。无任何隐藏订阅，支持微信/支付宝扫码解锁 300 DPI 高清下载。",
+    "以帧存心，封存这一年。自由拼搭火漆信封、背景音乐、照片回忆、时间线与秘密彩蛋，生成 6 位微信直开超短链，或导出 300 DPI 高清节日贺卡。",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="en"
+      lang="zh-CN"
       className={`${fraunces.variable} ${plusJakarta.variable} ${dancingScript.variable} ${playfair.variable} h-full antialiased scroll-smooth`}
     >
       <body className="min-h-full flex flex-col bg-[#FAF6F0] text-[#1F2421] font-sans">

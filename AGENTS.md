@@ -5,24 +5,24 @@
 > Antigravity 和 Codex 都会自动读取 `AGENTS.md`，所以你只需要写一次。
 
 ## 1. What is this product? / 产品是什么？
-- Name: SnapCard
-- One sentence: One-time \$3 / \$6 holiday & pet card maker on the web, with no sneaky subscription. (一次性付费 3 美元 / 6 美元的网页版节日与宠物贺卡生成器，无隐藏订阅。)
-- Target market: US & UK / 美国和英国
-- Target users: People & pet owners who want quick, boutique holiday cards without paying weekly app subscriptions. (想要快速制作精致节日贺卡、讨厌周订阅扣费的普通人和宠物主人。)
+- Name: 帧心 (ZhenXin) — `https://www.zhenxining.site`
+- One sentence: 面向国内用户的高自由度专属记忆画布与 AI 氛围贺卡网站（￥3.9 / ￥9.9 一次买断，无隐藏订阅，支持微信/支付宝扫码解锁）。
+- Target market: Mainland China / 中国大陆（微信、小红书、朋友圈）
+- Target users: 想给重要的人（伴侣、挚友、家人、宠物）制作有仪式感的互动回忆链接或精致节日贺卡的用户。
 
 ## 2. Current stage / 当前阶段
 - [x] Step 0: Set up tools
 - [x] Step 1: Market research -> see `research.md`
-- [x] Step 2: Choose one idea -> see `ideas.md` (Idea F)
+- [x] Step 2: Choose one idea -> see `ideas.md`
 - [x] Step 3: Landing page and waitlist
-- [x] Step 4: Build the first version (MVP)
-- [ ] Step 5: Launch and get paid
+- [x] Step 4: Build MVP (Memory Canvas `/create`, 6-char short links `/m/[id]`, ambient music, custom elements, Doubao Seedream AI makeover, 300 DPI PNG export)
+- [ ] Step 5: Launch & get first paying users (replace QR placeholders, share on 小红书 / 朋友圈)
 
 ## 3. Tech stack / 技术栈
-- Website: Next.js + Tailwind CSS (deployed free on Vercel)
-- Card Export Engine: Browser 300 DPI Canvas PNG renderer (Front + Back, 5×7" & Story)
-- AI Image Engine (Optional \$6 Designer Pack): Gemini or OpenAI image API via `.env.local`
-- Payments (Step 5): Stripe or Lemon Squeezy (one-time \$3 Quick Card / \$6 Designer Pack, no subscription)
+- Website: Next.js + Tailwind CSS (Vercel + Cloudflare CDN + `zhenxining.site`)
+- Short-Link Storage: Upstash Redis (6-char `/m/xxxxxx` links, 180-day TTL)
+- AI Image Engine: Volcengine Doubao Seedream 5.5 (`ARK_API_KEY`, ~0.23 RMB/image)
+- Payments: WeChat Pay / Alipay personal QR + `/api/unlock` code verification (￥3.9 / ￥9.9 one-time)
 
 ## 4. Rules for AI / 给 AI 的规则
 - Keep answers short. Do one task at a time.

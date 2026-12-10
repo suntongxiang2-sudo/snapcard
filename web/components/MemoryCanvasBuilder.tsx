@@ -144,10 +144,10 @@ const BLOCK_LABELS: Record<BlockType, { en: string; zh: string; icon: string }> 
 };
 
 export default function MemoryCanvasBuilder() {
-  const [lang, setLang] = useState<Lang>("en");
+  const [lang, setLang] = useState<Lang>("zh");
   const [hasEdited, setHasEdited] = useState(false);
   const [canvas, setCanvas] = useState<MemoryCanvasData>(() =>
-    createDefaultCanvas("en")
+    createDefaultCanvas("zh")
   );
   const [saving, setSaving] = useState(false);
   const [shareUrl, setShareUrl] = useState("");
@@ -363,9 +363,9 @@ export default function MemoryCanvasBuilder() {
               className="flex items-center gap-2 text-[#1B4332] hover:opacity-80 transition"
             >
               <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#1B4332] text-sm font-bold text-[#FAF6F0]">
-                S
+                帧
               </span>
-              <span className="font-display text-lg font-semibold">SnapCard</span>
+              <span className="font-display text-lg font-semibold">帧心</span>
             </Link>
             <span className="text-[#CBBBA3]">/</span>
             <span className="text-sm font-semibold text-[#4E463D]">
