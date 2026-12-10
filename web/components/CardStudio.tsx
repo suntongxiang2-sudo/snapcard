@@ -931,7 +931,7 @@ export default function CardStudio() {
               <div className="mx-auto w-48 h-48 overflow-hidden rounded-2xl border border-[#E5DAC8] bg-[#FAF6F0]">
                 {payChannel === "wechat" ? (
                   <img
-                    src={qrFallback.wechat ? "/pay/wechat-qr.svg" : "/pay/wechat-qr.png"}
+                    src={qrFallback.wechat ? "/pay/wechat-qr.svg" : "/pay/wechat-qr.jpg"}
                     onError={() =>
                       setQrFallback((prev) => ({ ...prev, wechat: true }))
                     }
