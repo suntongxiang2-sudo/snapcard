@@ -1,21 +1,6 @@
 import { NextResponse } from "next/server";
-import { mkdir, readFile, writeFile } from "fs/promises";
-import path from "path";
-import crypto from "crypto";
 import { MemoryCanvasData } from "@/lib/memoryTypes";
-
-const DATA_DIR = path.join(process.cwd(), "data");
-const MEMORIES_FILE = path.join(DATA_DIR, "memories.json");
-
-async function readAllMemories(): Promise<Record<string, MemoryCanvasData>> {
-  try {
-    const raw = await readFile(MEMORIES_FILE, "utf-8");
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : {};
-  } catch {
-    return {};
-  }
-}
+import { getMemoryByShortId, saveMemoryShortLink } from "@/lib/memoryStore";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -25,9 +10,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Missing memory id." }, { status: 400 });
   }
 
-  const store = await readAllMemories();
-  const memory = store[id];
-
+  const memory = await getMemoryByShortId(id);
   if (!memory) {
     return NextResponse.json({ error: "Memory link not found." }, { status: 404 });
   }
@@ -41,35 +24,36 @@ export async function POST(request: Request) {
 
     if (!Array.isArray(body?.blocks) || body.blocks.length === 0) {
       return NextResponse.json(
-        { error: "Add at least one memory block before creating a link." },
+        { error: "请至少保留一块积木再生成链接。" },
         { status: 400 }
       );
     }
 
-    await mkdir(DATA_DIR, { recursive: true });
-    const store = await readAllMemories();
-
-    const id = crypto.randomBytes(4).toString("hex");
-    const record: MemoryCanvasData = {
-      id,
+    const { id, storage } = await saveMemoryShortLink({
       lang: body.lang === "zh" ? "zh" : "en",
-      title: typeof body.title === "string" && body.title.trim() ? body.title.trim() : "A Memory For You",
+      title: typeof body.title === "string" ? body.title : "写给你的专属回忆",
       atmosphere: body.atmosphere || "snowy-night",
       blocks: body.blocks,
-      createdAt: new Date().toISOString(),
-    };
-
-    store[id] = record;
-    await writeFile(MEMORIES_FILE, JSON.stringify(store, null, 2), "utf-8");
+    });
 
     return NextResponse.json({
       ok: true,
       id,
+      storage,
       url: `/m/${id}`,
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.message === "CLOUD_STORAGE_NOT_CONFIGURED") {
+      return NextResponse.json(
+        {
+          configured: false,
+          error: "CLOUD_STORAGE_NOT_CONFIGURED",
+        },
+        { status: 503 }
+      );
+    }
     return NextResponse.json(
-      { error: "Could not save your memory link. Please try again." },
+      { error: "保存短链接失败，请稍后重试。" },
       { status: 500 }
     );
   }

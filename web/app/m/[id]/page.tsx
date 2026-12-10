@@ -1,20 +1,7 @@
 import { Suspense } from "react";
-import { readFile } from "fs/promises";
-import path from "path";
 import Link from "next/link";
 import MemoryViewer from "@/components/MemoryViewer";
-import { MemoryCanvasData } from "@/lib/memoryTypes";
-
-async function loadMemory(id: string): Promise<MemoryCanvasData | null> {
-  try {
-    const file = path.join(process.cwd(), "data", "memories.json");
-    const raw = await readFile(file, "utf-8");
-    const store = JSON.parse(raw) as Record<string, MemoryCanvasData>;
-    return store[id] || null;
-  } catch {
-    return null;
-  }
-}
+import { getMemoryByShortId } from "@/lib/memoryStore";
 
 async function MemoryContent({
   params,
@@ -22,22 +9,22 @@ async function MemoryContent({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const memory = await loadMemory(id);
+  const memory = await getMemoryByShortId(id);
 
   if (!memory) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAF6F0] px-5 text-center">
         <h1 className="font-display text-3xl font-semibold text-[#182820]">
-          This memory link couldn&apos;t be found
+          找不到这条回忆短链接 · Memory not found
         </h1>
         <p className="mt-2 text-sm text-[#564D43]">
-          It may have expired, or you can create a brand-new interactive canvas below.
+          该链接可能已过期，或者你可以马上创建一条全新的专属回忆。
         </p>
         <Link
           href="/create"
           className="mt-6 rounded-xl bg-[#1B4332] px-5 py-3 text-sm font-semibold text-white hover:bg-[#143326] transition"
         >
-          Create Your Own Memory Canvas →
+          创建我的记忆画布 · Create Memory Canvas →
         </Link>
       </div>
     );
@@ -55,7 +42,7 @@ export default function SharedMemoryPage({
     <Suspense
       fallback={
         <div className="flex min-h-screen items-center justify-center bg-[#0E1E25] text-sm text-[#F4D58D]">
-          Opening your memory...
+          正在打开专属回忆 · Opening your memory...
         </div>
       }
     >
