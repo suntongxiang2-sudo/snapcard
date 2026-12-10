@@ -204,6 +204,7 @@ export default function CardStudio() {
     wechat: false,
     alipay: false,
   });
+  const [copiedContact, setCopiedContact] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
@@ -955,8 +956,25 @@ export default function CardStudio() {
                 <strong className="text-[#B5382A]">
                   {selectedPayTier === "designer" ? "￥9.9" : "￥3.9"}
                 </strong>
-                ，付款后发送截图给客服即可获取 6 位解锁码。
+                ，付款后请将付款截图发送至客服邮箱获取一次性 6 位解锁码：
               </p>
+
+              <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-[#E5DAC8] bg-[#FAF6F0] px-3.5 py-1.5 text-xs">
+                <span className="font-mono font-semibold text-[#182820]">
+                  2593469451@qq.com
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText("2593469451@qq.com").catch(() => {});
+                    setCopiedContact(true);
+                    setTimeout(() => setCopiedContact(false), 1800);
+                  }}
+                  className="rounded-full bg-[#1B4332] px-2.5 py-0.5 text-[11px] font-semibold text-white cursor-pointer"
+                >
+                  {copiedContact ? "已复制 ✓" : "复制邮箱"}
+                </button>
+              </div>
             </div>
 
             {/* Step 3: Enter Unlock Code */}
@@ -969,7 +987,7 @@ export default function CardStudio() {
                   type="text"
                   value={unlockCode}
                   onChange={(e) => setUnlockCode(e.target.value)}
-                  placeholder="输入 6 位解锁码（如 SNAP99）"
+                  placeholder="输入客服发送的 6 位一次性解锁码"
                   className="flex-1 rounded-xl border border-[#DDD3C3] bg-white px-3.5 py-2.5 text-sm uppercase tracking-wider text-[#182820] focus:border-[#1B4332] focus:outline-none"
                 />
                 <button

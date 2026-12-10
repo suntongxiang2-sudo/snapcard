@@ -4,3 +4,4 @@
 node_modules/
 web/data/waitlist.json
 web/data/memories.json
+web/data/unlock-codes.json

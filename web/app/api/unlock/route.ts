@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
+import { redeemOneTimeCode } from "@/lib/unlockCodeStore";
 
-function parseCodes(envVal: string | undefined, fallback: string[]): Set<string> {
-  if (!envVal || !envVal.trim()) {
-    return new Set(fallback.map((c) => c.toUpperCase()));
-  }
+function parseCodes(envVal: string | undefined): Set<string> {
+  if (!envVal || !envVal.trim()) return new Set();
   return new Set(
     envVal
       .split(",")
@@ -19,13 +18,31 @@ export async function POST(request: Request) {
 
     if (!rawCode) {
       return NextResponse.json(
-        { error: "请输入解锁码（例如付款后获取的 6 位解锁码）。" },
+        { error: "请输入 6 位解锁码。" },
         { status: 400 }
       );
     }
 
-    const quickCodes = parseCodes(process.env.UNLOCK_CODES_QUICK, ["SNAP39", "CARD39"]);
-    const designerCodes = parseCodes(process.env.UNLOCK_CODES_DESIGNER, ["SNAP99", "VIP999"]);
+    // 1. Check single-use Redis code first (burns immediately on redeem!)
+    const oneTimePlan = await redeemOneTimeCode(rawCode);
+    if (oneTimePlan === "designer") {
+      return NextResponse.json({
+        ok: true,
+        plan: "designer",
+        message: "验证成功！已解锁「全套自由设计包（￥9.9）」，该一次性码已核销。",
+      });
+    }
+    if (oneTimePlan === "quick") {
+      return NextResponse.json({
+        ok: true,
+        plan: "quick",
+        message: "验证成功！已解锁「单卡高清版（￥3.9）」，该一次性码已核销。",
+      });
+    }
+
+    // 2. Optional backup static codes from env (for owner testing if desired)
+    const quickCodes = parseCodes(process.env.UNLOCK_CODES_QUICK);
+    const designerCodes = parseCodes(process.env.UNLOCK_CODES_DESIGNER);
 
     if (designerCodes.has(rawCode)) {
       return NextResponse.json({
@@ -44,7 +61,7 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(
-      { error: "解锁码无效，请核对后重试，或联系客服获取解锁码。" },
+      { error: "解锁码无效或已被使用，请核对后重试，或发邮件至 2593469451@qq.com 联系客服。" },
       { status: 401 }
     );
   } catch {
