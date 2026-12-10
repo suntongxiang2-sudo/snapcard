@@ -9,6 +9,7 @@ import {
   requestAiMakeover,
 } from "@/lib/makeoverClient";
 import { encodeMemoryPayload } from "@/lib/memoryShare";
+import { ambientAudio } from "@/lib/ambientAudio";
 import { parseMusicShareText } from "@/lib/musicParser";
 import {
   AmbientMusicOption,
@@ -805,7 +806,25 @@ export default function MemoryCanvasBuilder() {
                     placeholder={isZh ? "语音标题（如：给你的 2027 悄悄话）" : "Voice note label"}
                     className="w-full rounded-lg border border-[#DDD3C3] bg-white px-3 py-1.5 text-xs"
                   />
-                  <audio controls src={elements.voiceAudioUrl} className="w-full h-9" />
+                  <audio
+                    controls
+                    src={elements.voiceAudioUrl}
+                    onPlay={() => {
+                      if (elements.music && elements.music !== "none") {
+                        ambientAudio.play(elements.music, 0.055);
+                      }
+                    }}
+                    onPause={() => ambientAudio.stop()}
+                    onEnded={() => ambientAudio.stop()}
+                    className="w-full h-9"
+                  />
+                  {elements.music && elements.music !== "none" && (
+                    <p className="text-[11px] text-[#1B4332]">
+                      {isZh
+                        ? "✨ 混声已开启：点播放可试听「人声 + 背景轻音乐自动调柔垫底」效果"
+                        : "✨ Mix enabled: preview plays your voice softly over the ambient track"}
+                    </p>
+                  )}
                 </div>
               )}
 

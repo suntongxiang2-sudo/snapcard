@@ -36,7 +36,7 @@ class AmbientAudioEngine {
     this.currentTrack = "none";
   }
 
-  play(track: AmbientMusicId) {
+  play(track: AmbientMusicId, initialVolume = 0.16) {
     this.stop();
     if (track === "none" || typeof window === "undefined") return;
 
@@ -54,7 +54,7 @@ class AmbientAudioEngine {
     }
 
     const master = this.ctx.createGain();
-    master.gain.value = 0.16;
+    master.gain.value = Math.max(0.001, Math.min(0.4, initialVolume));
     master.connect(this.ctx.destination);
     this.masterGain = master;
     this.currentTrack = track;
@@ -143,6 +143,23 @@ class AmbientAudioEngine {
       whiteNoise.start();
       this.noiseNode = whiteNoise;
     }
+  }
+
+  setVolume(level: number) {
+    if (!this.masterGain || !this.ctx) return;
+    const clamped = Math.max(0.001, Math.min(0.4, level));
+    const now = this.ctx.currentTime;
+    try {
+      this.masterGain.gain.cancelScheduledValues(now);
+      this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
+      this.masterGain.gain.linearRampToValueAtTime(clamped, now + 0.35);
+    } catch {
+      this.masterGain.gain.value = clamped;
+    }
+  }
+
+  isPlaying() {
+    return this.currentTrack !== "none";
   }
 
   getTrack() {

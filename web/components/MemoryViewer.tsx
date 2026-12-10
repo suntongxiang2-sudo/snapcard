@@ -57,6 +57,8 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
 
   const [opened, setOpened] = useState(!hasEnvelope);
   const [isPlayingMusic, setIsPlayingMusic] = useState(false);
+  const [mixWithMusic, setMixWithMusic] = useState(true);
+  const [isVoicePlaying, setIsVoicePlaying] = useState(false);
   const [revealedSecrets, setRevealedSecrets] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
@@ -306,34 +308,104 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
               )}
             </div>
 
-            {/* Optional Personal Voice Message / Uploaded Audio Player */}
+            {/* Optional Personal Voice Message / Uploaded Audio Player (with Auto-Ducking Mix) */}
             {elements.voiceAudioUrl && (
               <div
                 className={`rounded-2xl border p-4 sm:p-5 shadow-md space-y-2.5 ${atmosphere.cardClass}`}
               >
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-base">
-                    🎙️
-                  </span>
-                  <div>
-                    <p className={`text-[10px] font-bold uppercase tracking-widest ${atmosphere.accentClass}`}>
-                      {isZh ? "专属语音留言" : "Personal Voice Note"}
-                    </p>
-                    <p className="text-sm font-semibold">
-                      {elements.voiceLabel ||
-                        (isZh ? "点击听一段留给你的声音" : "Tap to listen to a message for you")}
-                    </p>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-base">
+                      🎙️
+                    </span>
+                    <div className="min-w-0">
+                      <p className={`text-[10px] font-bold uppercase tracking-widest ${atmosphere.accentClass}`}>
+                        {isZh ? "专属语音留言" : "Personal Voice Note"}
+                      </p>
+                      <p className="truncate text-sm font-semibold">
+                        {elements.voiceLabel ||
+                          (isZh ? "点击听一段留给你的声音" : "Tap to listen to a message for you")}
+                      </p>
+                    </div>
                   </div>
+                  {elements.music && elements.music !== "none" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !mixWithMusic;
+                        setMixWithMusic(next);
+                        if (isVoicePlaying) {
+                          if (next) {
+                            if (!ambientAudio.isPlaying()) {
+                              ambientAudio.play(elements.music!, 0.055);
+                              setIsPlayingMusic(true);
+                            } else {
+                              ambientAudio.setVolume(0.055);
+                            }
+                          } else {
+                            ambientAudio.stop();
+                            setIsPlayingMusic(false);
+                          }
+                        }
+                      }}
+                      className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                        mixWithMusic
+                          ? "border-white/35 bg-white/20 text-white"
+                          : "border-white/20 bg-black/20 text-white/75"
+                      }`}
+                    >
+                      {mixWithMusic
+                        ? isZh
+                          ? "🎵 混声：开"
+                          : "🎵 Mix: On"
+                        : isZh
+                          ? "🔇 混声：关"
+                          : "🔇 Mix: Off"}
+                    </button>
+                  )}
                 </div>
                 <audio
                   controls
                   src={elements.voiceAudioUrl}
                   onPlay={() => {
-                    ambientAudio.stop();
-                    setIsPlayingMusic(false);
+                    setIsVoicePlaying(true);
+                    if (mixWithMusic && elements.music && elements.music !== "none") {
+                      if (!ambientAudio.isPlaying()) {
+                        ambientAudio.play(elements.music, 0.055);
+                        setIsPlayingMusic(true);
+                      } else {
+                        ambientAudio.setVolume(0.055);
+                      }
+                    } else {
+                      ambientAudio.stop();
+                      setIsPlayingMusic(false);
+                    }
+                  }}
+                  onPause={() => {
+                    setIsVoicePlaying(false);
+                    if (ambientAudio.isPlaying()) {
+                      ambientAudio.setVolume(0.16);
+                    }
+                  }}
+                  onEnded={() => {
+                    setIsVoicePlaying(false);
+                    if (ambientAudio.isPlaying()) {
+                      ambientAudio.setVolume(0.16);
+                    }
                   }}
                   className="w-full h-10 rounded-lg"
                 />
+                {elements.music && elements.music !== "none" && mixWithMusic && (
+                  <p className={`text-[11px] ${atmosphere.mutedClass}`}>
+                    {isVoicePlaying
+                      ? isZh
+                        ? "✨ 正在与背景轻音乐温柔混声播放中…"
+                        : "✨ Mixing softly with ambient soundtrack..."
+                      : isZh
+                        ? "✨ 播放语音时，背景轻音乐会自动调柔垫底混声"
+                        : "✨ Ambient music softens automatically while voice plays"}
+                  </p>
+                )}
               </div>
             )}
 
