@@ -940,7 +940,7 @@ export default function CardStudio() {
                   />
                 ) : (
                   <img
-                    src={qrFallback.alipay ? "/pay/alipay-qr.svg" : "/pay/alipay-qr.png"}
+                    src={qrFallback.alipay ? "/pay/alipay-qr.svg" : "/pay/alipay-qr.jpg"}
                     onError={() =>
                       setQrFallback((prev) => ({ ...prev, alipay: true }))
                     }
