@@ -1,12 +1,15 @@
 "use client";
 
 import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { ambientAudio, AmbientMusicId } from "@/lib/ambientAudio";
 import { downloadCardPng, ExportCardStyleId } from "@/lib/exportCard";
 import {
   MAKEOVER_STYLES,
   MakeoverStyleId,
   requestAiMakeover,
 } from "@/lib/makeoverClient";
+import { MemoryCanvasData } from "@/lib/memoryTypes";
+import { parseMusicShareText } from "@/lib/musicParser";
 
 type CardStyle = {
   id: ExportCardStyleId;
@@ -206,11 +209,34 @@ export default function CardStudio() {
   });
   const [copiedContact, setCopiedContact] = useState(false);
 
+  // Music, Qishui/NetEase share parser, voice recording & mixing
+  const [bgMusic, setBgMusic] = useState<AmbientMusicId>("warm-piano");
+  const [musicPasteText, setMusicPasteText] = useState("");
+  const [musicParseHint, setMusicParseHint] = useState("");
+  const [songTitle, setSongTitle] = useState("");
+  const [songArtist, setSongArtist] = useState("");
+  const [songUrl, setSongUrl] = useState("");
+  const [voiceAudioUrl, setVoiceAudioUrl] = useState("");
+  const [voiceLabel, setVoiceLabel] = useState("");
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [voiceError, setVoiceError] = useState("");
+  const [shareLink, setShareLink] = useState("");
+  const [isCreatingLink, setIsCreatingLink] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [linkError, setLinkError] = useState("");
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const recordTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
+      ambientAudio.stop();
+      if (recordTimerRef.current) {
+        window.clearInterval(recordTimerRef.current);
+      }
       if (objectUrlRef.current) {
         URL.revokeObjectURL(objectUrlRef.current);
       }
@@ -222,6 +248,193 @@ export default function CardStudio() {
   const currentFont = FONTS.find((f) => f.id === fontId) || FONTS[0];
   const currentStamp = STAMPS.find((s) => s.id === stampId) || STAMPS[0];
   const isUnlocked = unlockedPlan !== "none";
+
+  function handleSmartMusicParse() {
+    const parsed = parseMusicShareText(musicPasteText);
+    if (!parsed) {
+      setMusicParseHint("请先粘贴一段汽水音乐 / 网易云 / QQ 音乐的分享文案或链接。");
+      return;
+    }
+    if (parsed.title) setSongTitle(parsed.title);
+    if (parsed.artist) setSongArtist(parsed.artist);
+    if (parsed.url) setSongUrl(parsed.url);
+    setMusicParseHint(
+      parsed.neteaseId
+        ? `✓ 已识别 ${parsed.platform} 歌曲！生成有声短链后支持页内直接播放`
+        : `✓ 已识别 ${parsed.platform} 歌曲${parsed.title ? `《${parsed.title}》` : ""}！`
+    );
+  }
+
+  async function startVoiceRecording() {
+    setVoiceError("");
+    if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      setVoiceError("当前浏览器不支持网页录音，请直接点击右侧“上传音乐/录音”。");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+        ? "audio/webm;codecs=opus"
+        : MediaRecorder.isTypeSupported("audio/mp4")
+          ? "audio/mp4"
+          : "";
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32000 })
+        : new MediaRecorder(stream);
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) chunks.push(ev.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        if (recordTimerRef.current) {
+          window.clearInterval(recordTimerRef.current);
+          recordTimerRef.current = null;
+        }
+        setIsRecording(false);
+        const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === "string") {
+            setVoiceAudioUrl(reader.result);
+            if (!voiceLabel) setVoiceLabel("给你录的一段悄悄话");
+          }
+        };
+        reader.readAsDataURL(blob);
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsRecording(true);
+      setRecordSeconds(0);
+      recordTimerRef.current = window.setInterval(() => {
+        setRecordSeconds((prev) => {
+          if (prev + 1 >= 30) {
+            recorder.stop();
+            return 30;
+          }
+          return prev + 1;
+        });
+      }, 1000);
+    } catch {
+      setVoiceError("无法打开麦克风，请允许麦克风权限或直接上传本地音频。");
+    }
+  }
+
+  function stopVoiceRecording() {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    }
+  }
+
+  function handleAudioUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setVoiceError("");
+    if (file.size > 600 * 1024) {
+      setVoiceError("音频文件请控制在 600KB 以内（约 30~60 秒），确保微信秒开。");
+      e.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setVoiceAudioUrl(reader.result);
+        setVoiceLabel(file.name.replace(/\.[^.]+$/, ""));
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  }
+
+  async function compressPhotoForShare(url: string): Promise<string> {
+    if (!url.startsWith("blob:") && !url.startsWith("data:")) return url;
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 900;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * scale);
+        c.height = Math.round(img.height * scale);
+        const ctx = c.getContext("2d");
+        if (!ctx) return resolve(url);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        resolve(c.toDataURL("image/jpeg", 0.72));
+      };
+      img.onerror = () => resolve(url);
+      img.src = url;
+    });
+  }
+
+  async function handleCreateMusicalCardLink() {
+    setIsCreatingLink(true);
+    setLinkError("");
+    setCopiedLink(false);
+    try {
+      const safeImage = await compressPhotoForShare(photoUrl);
+      const atmosphere =
+        occasionId === "christmas"
+          ? "snowy-night"
+          : occasionId === "newyear"
+            ? "starry-sky"
+            : "warm-fireplace";
+      const payload: MemoryCanvasData = {
+        lang: "zh",
+        title: headline || "写给你的专属贺卡",
+        atmosphere,
+        elements: {
+          music: bgMusic,
+          particle: "auto",
+          sealColor: "crimson",
+          sealSymbol: currentStamp.symbol || "✦",
+          songTitle: songTitle || undefined,
+          songArtist: songArtist || undefined,
+          songUrl: songUrl || undefined,
+          voiceAudioUrl: voiceAudioUrl || undefined,
+          voiceLabel: voiceLabel || undefined,
+        },
+        blocks: [
+          {
+            id: "blk-env",
+            type: "envelope",
+            toName: "特别的你",
+            fromName: signature || "帧心",
+            teaser: "点击火漆印章拆开这份带着声音与音乐的专属贺卡。",
+          },
+          {
+            id: "blk-photo",
+            type: "photo",
+            imageUrl: safeImage,
+            dateLabel: OCCASIONS.find((o) => o.id === occasionId)?.label || "专属时刻",
+            caption: headline || "Happy Birthday!",
+          },
+          {
+            id: "blk-letter",
+            type: "letter",
+            heading: headline || "致特别的你",
+            body: backNote || "愿你每天都被温柔与好运包围。",
+            signature: signature || "帧心",
+          },
+        ],
+      };
+
+      const res = await fetch("/api/memories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json().catch(() => null)) as { id?: string; error?: string } | null;
+      if (res.ok && json?.id) {
+        setShareLink(`${window.location.origin}/m/${json.id}`);
+      } else {
+        setLinkError(json?.error || "生成有声短链失败，请稍后重试。");
+      }
+    } catch {
+      setLinkError("网络波动，生成短链失败，请重试。");
+    } finally {
+      setIsCreatingLink(false);
+    }
+  }
 
   function handleOccasionChange(preset: OccasionPreset) {
     setOccasionId(preset.id);
@@ -763,6 +976,208 @@ export default function CardStudio() {
               aria-label="背面祝福信"
               className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3.5 py-2.5 text-sm text-[#1F2421] focus:border-[#1B4332] focus:outline-none"
             />
+          </div>
+
+          {/* 7. Music Import, Voice Recording & Mixing */}
+          <div className="space-y-3 rounded-2xl border border-dashed border-[#CBBBA3] bg-[#FAF6F0] p-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#B5382A]">
+              7. 添加背景音乐 / 导入歌单 / 真心话语音混声
+            </p>
+
+            {/* Built-in Ambient Music */}
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: "warm-piano", label: "🎹 治愈钢琴" },
+                  { id: "music-box", label: "🎵 暖冬八音盒" },
+                  { id: "fireplace", label: "🔥 壁炉暖音" },
+                  { id: "none", label: "🔇 无背景乐" },
+                ] as { id: AmbientMusicId; label: string }[]
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setBgMusic(m.id)}
+                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                    bgMusic === m.id
+                      ? "bg-[#1B4332] text-white"
+                      : "bg-white text-[#4E463D] border border-[#E5DAC8]"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Paste 汽水音乐 / 网易云 / QQ音乐 */}
+            <div className="space-y-1.5">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={musicPasteText}
+                  onChange={(e) => setMusicPasteText(e.target.value)}
+                  placeholder="粘贴汽水音乐 / 网易云 / QQ 音乐分享文案或链接"
+                  className="flex-1 rounded-xl border border-[#DDD3C3] bg-white px-3 py-2 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={handleSmartMusicParse}
+                  className="rounded-xl bg-[#1B4332] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#143326] transition cursor-pointer whitespace-nowrap"
+                >
+                  一键识别
+                </button>
+              </div>
+              {musicParseHint && (
+                <p className="text-[11px] font-semibold text-[#1B4332]">{musicParseHint}</p>
+              )}
+              {(songTitle || songUrl) && (
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={songTitle}
+                    onChange={(e) => setSongTitle(e.target.value)}
+                    placeholder="歌名"
+                    className="rounded-lg border border-[#DDD3C3] bg-white px-2.5 py-1.5 text-xs"
+                  />
+                  <input
+                    type="text"
+                    value={songArtist}
+                    onChange={(e) => setSongArtist(e.target.value)}
+                    placeholder="歌手"
+                    className="rounded-lg border border-[#DDD3C3] bg-white px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+              )}
+            </div>
+
+            {/* Record Voice or Upload Local Audio (with Auto-Ducking Mix Preview) */}
+            <div className="space-y-2 pt-2 border-t border-[#E5DAC8]">
+              <div className="flex flex-wrap items-center gap-2">
+                {!isRecording ? (
+                  <button
+                    type="button"
+                    onClick={startVoiceRecording}
+                    className="rounded-xl bg-[#B5382A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#992C20] transition cursor-pointer"
+                  >
+                    🎙️ 录真心话（30秒）
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={stopVoiceRecording}
+                    className="rounded-xl bg-[#182820] px-3.5 py-2 text-xs font-semibold text-[#F4D58D] animate-pulse cursor-pointer"
+                  >
+                    ⏹ 停止录音 ({recordSeconds}s / 30s)
+                  </button>
+                )}
+
+                <input
+                  type="file"
+                  accept="audio/*"
+                  id="studio-audio-upload"
+                  onChange={handleAudioUpload}
+                  className="hidden"
+                />
+                <label
+                  htmlFor="studio-audio-upload"
+                  className="rounded-xl border border-[#D8CEBE] bg-white px-3.5 py-2 text-xs font-semibold text-[#4E463D] hover:bg-[#F3ECE1] transition cursor-pointer"
+                >
+                  📁 上传音乐/语音 (≤600KB)
+                </label>
+
+                {voiceAudioUrl && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      ambientAudio.stop();
+                      setVoiceAudioUrl("");
+                      setVoiceLabel("");
+                    }}
+                    className="rounded-xl px-2.5 py-1.5 text-xs font-semibold text-[#B5382A] hover:bg-[#B5382A]/10 cursor-pointer"
+                  >
+                    删除音频
+                  </button>
+                )}
+              </div>
+
+              {voiceAudioUrl && (
+                <div className="space-y-1">
+                  <audio
+                    controls
+                    src={voiceAudioUrl}
+                    onPlay={() => {
+                      if (bgMusic !== "none") {
+                        ambientAudio.play(bgMusic, 0.055);
+                      }
+                    }}
+                    onPause={() => ambientAudio.stop()}
+                    onEnded={() => ambientAudio.stop()}
+                    className="w-full h-9"
+                  />
+                  {bgMusic !== "none" && (
+                    <p className="text-[11px] text-[#1B4332]">
+                      ✨ 混声已开启：点播放可直接试听「人声 + 背景轻音乐自动调柔垫底」
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {voiceError && (
+                <p className="text-[11px] font-medium text-[#B5382A]">{voiceError}</p>
+              )}
+            </div>
+
+            {/* Generate Shareable Musical Short Link right from Homepage */}
+            <div className="pt-2 border-t border-[#E5DAC8] space-y-2">
+              <button
+                type="button"
+                disabled={isCreatingLink}
+                onClick={handleCreateMusicalCardLink}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1B4332] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#143326] transition disabled:opacity-60 cursor-pointer"
+              >
+                {isCreatingLink
+                  ? "正在生成有声短链..."
+                  : "🎵 生成带音乐/语音的微信分享短链 →"}
+              </button>
+
+              {linkError && (
+                <p className="text-[11px] font-medium text-[#B5382A]">{linkError}</p>
+              )}
+
+              {shareLink && (
+                <div className="rounded-xl bg-[#1B4332]/10 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <a
+                    href={shareLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono font-semibold text-[#1B4332] underline truncate max-w-[230px]"
+                  >
+                    {shareLink}
+                  </a>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(shareLink).catch(() => {});
+                        setCopiedLink(true);
+                        setTimeout(() => setCopiedLink(false), 2000);
+                      }}
+                      className="rounded-lg bg-[#1B4332] px-2.5 py-1 text-[11px] font-semibold text-white cursor-pointer"
+                    >
+                      {copiedLink ? "已复制 ✓" : "复制发微信"}
+                    </button>
+                    <a
+                      href={shareLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-lg bg-white border border-[#1B4332]/30 px-2.5 py-1 text-[11px] font-semibold text-[#1B4332]"
+                    >
+                      打开试听 ↗
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Export / Unlock Buttons */}
