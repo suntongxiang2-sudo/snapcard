@@ -62,7 +62,12 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
   const [revealedSecrets, setRevealedSecrets] = useState<Record<string, boolean>>({});
   const bgmAudioRef = useRef<HTMLAudioElement | null>(null);
 
-  const hasRealBgm = Boolean(elements.bgmUrl);
+  const rawBgmUrl = elements.bgmUrl || "";
+  const resolvedBgmUrl = rawBgmUrl.startsWith("https://audio-ssl.itunes.apple.com/")
+    ? `/api/music/stream?u=${encodeURIComponent(rawBgmUrl)}`
+    : rawBgmUrl;
+
+  const hasRealBgm = Boolean(resolvedBgmUrl);
   const hasAnyBgm = hasRealBgm || Boolean(elements.music && elements.music !== "none");
 
   useEffect(() => {
@@ -148,10 +153,10 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
       }`}
     >
       {/* Hidden Real BGM Audio Element (loops smoothly & auto-ducks during voice playback) */}
-      {elements.bgmUrl && (
+      {resolvedBgmUrl && (
         <audio
           ref={bgmAudioRef}
-          src={elements.bgmUrl}
+          src={resolvedBgmUrl}
           loop
           playsInline
           preload="auto"

@@ -42,7 +42,7 @@ async function queryItunes(term: string, country: string): Promise<MusicSearchTr
       artist: item.artistName || "",
       album: item.collectionName || "",
       artwork: item.artworkUrl100 || "",
-      previewUrl: item.previewUrl || "",
+      previewUrl: `/api/music/stream?u=${encodeURIComponent(item.previewUrl || "")}`,
     }));
 }
 

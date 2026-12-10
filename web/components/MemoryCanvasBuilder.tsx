@@ -233,9 +233,15 @@ export default function MemoryCanvasBuilder() {
         });
         setMusicParseHint(
           isZh
-            ? `✓ 已匹配真实背景音《${top.title}》— ${top.artist}（已自动关闭电子合成音）`
+            ? `✓ 已匹配真实背景音《${top.title}》— ${top.artist}，正在试播…`
             : `✓ Matched real BGM: ${top.title} — ${top.artist}`
         );
+        window.setTimeout(() => {
+          if (bgmPreviewRef.current) {
+            bgmPreviewRef.current.volume = 0.75;
+            bgmPreviewRef.current.play().catch(() => {});
+          }
+        }, 120);
       } else {
         updateElements({
           songTitle: parsed.title || elements.songTitle || "",

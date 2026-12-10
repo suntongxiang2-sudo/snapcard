@@ -297,8 +297,14 @@ export default function CardStudio() {
         setBgMusic("none");
         ambientAudio.stop();
         setMusicParseHint(
-          `✓ 已自动匹配《${top.title}》— ${top.artist} 为贺卡真实背景音乐（不跳外部 App）！`
+          `✓ 已自动匹配《${top.title}》— ${top.artist} 为贺卡真实背景音乐，正在为你试播…`
         );
+        window.setTimeout(() => {
+          if (bgmPreviewRef.current) {
+            bgmPreviewRef.current.volume = 0.75;
+            bgmPreviewRef.current.play().catch(() => {});
+          }
+        }, 120);
       } else {
         setMusicParseHint(
           json?.error ||
@@ -1138,6 +1144,12 @@ export default function CardStudio() {
                           setBgMusic("none");
                           ambientAudio.stop();
                           setMusicParseHint(`✓ 已选中《${tr.title}》— ${tr.artist} 作为背景音乐`);
+                          window.setTimeout(() => {
+                            if (bgmPreviewRef.current) {
+                              bgmPreviewRef.current.volume = 0.75;
+                              bgmPreviewRef.current.play().catch(() => {});
+                            }
+                          }, 80);
                         }}
                         className={`flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left transition cursor-pointer ${
                           selected
