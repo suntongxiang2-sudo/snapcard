@@ -10,12 +10,16 @@ import {
 } from "@/lib/makeoverClient";
 import { encodeMemoryPayload } from "@/lib/memoryShare";
 import {
+  AmbientMusicOption,
   ATMOSPHERES,
   BlockType,
   createDefaultCanvas,
+  CustomElementsConfig,
   Lang,
   MemoryBlock,
   MemoryCanvasData,
+  ParticleOverride,
+  SealColorId,
 } from "@/lib/memoryTypes";
 
 function makeId(prefix: string) {
@@ -152,8 +156,31 @@ export default function MemoryCanvasBuilder() {
   const [makeoverStyle, setMakeoverStyle] = useState<MakeoverStyleId>("watercolor");
   const [makeoverBlockId, setMakeoverBlockId] = useState<string | null>(null);
   const [makeoverNotice, setMakeoverNotice] = useState<Record<string, string>>({});
+  const [customAiPrompt, setCustomAiPrompt] = useState<Record<string, string>>({});
 
   const isZh = lang === "zh";
+
+  const elements: CustomElementsConfig = canvas.elements || {
+    music: "music-box",
+    songTitle: "",
+    songArtist: "",
+    songUrl: "",
+    particle: "auto",
+    sealColor: "crimson",
+    sealSymbol: "✦",
+  };
+
+  function updateElements(patch: Partial<CustomElementsConfig>) {
+    setHasEdited(true);
+    setCanvas((prev) => ({
+      ...prev,
+      elements: {
+        ...(prev.elements || elements),
+        ...patch,
+      },
+    }));
+    setShareUrl("");
+  }
 
   function handleToggleLang() {
     const nextLang: Lang = isZh ? "en" : "zh";
@@ -237,7 +264,11 @@ export default function MemoryCanvasBuilder() {
     setMakeoverBlockId(blockId);
     setErrorMsg("");
     setMakeoverNotice((prev) => ({ ...prev, [blockId]: "" }));
-    const result = await requestAiMakeover(currentUrl, makeoverStyle);
+    const result = await requestAiMakeover(
+      currentUrl,
+      makeoverStyle,
+      customAiPrompt[blockId] || ""
+    );
     if (result.ok) {
       updateBlock(blockId, (b) =>
         b.type === "photo" ? { ...b, imageUrl: result.dataUrl } : b
@@ -497,6 +528,168 @@ export default function MemoryCanvasBuilder() {
             </div>
           </div>
 
+          {/* Custom Sensory & Visual Elements (Music, Particles, Wax Seal) */}
+          <div className="rounded-2xl border border-[#E5DAC8] bg-white p-5 shadow-xs space-y-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#B5382A]">
+              {isZh
+                ? "🎨 指定元素设计（音乐 · 飘落特效 · 火漆印章）"
+                : "🎨 Custom Elements (Music · Particles · Wax Seal)"}
+            </p>
+
+            {/* Built-in Ambient Soundtrack */}
+            <div>
+              <p className="text-xs font-semibold text-[#4E463D] mb-1.5">
+                {isZh ? "1. 打开信封时的背景轻音乐" : "1. Ambient Music (Plays on Open)"}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: "music-box", zh: "🎵 暖冬八音盒", en: "🎵 Music Box" },
+                    { id: "warm-piano", zh: "🎹 治愈钢琴", en: "🎹 Warm Piano" },
+                    { id: "fireplace", zh: "🔥 壁炉暖音", en: "🔥 Fireplace" },
+                    { id: "none", zh: "🔇 静音", en: "🔇 Silent" },
+                  ] as { id: AmbientMusicOption; zh: string; en: string }[]
+                ).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => updateElements({ music: m.id })}
+                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
+                      elements.music === m.id
+                        ? "bg-[#1B4332] text-white"
+                        : "bg-[#FAF6F0] text-[#4E463D] border border-[#E5DAC8]"
+                    }`}
+                  >
+                    {isZh ? m.zh : m.en}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Dedicated Song Card (User's Own Song Choice) */}
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-[#4E463D]">
+                {isZh
+                  ? "2. 指定一首专属歌曲（选填，支持网易云 / QQ 音乐 / Spotify 链接）"
+                  : "2. Dedicate a Specific Song (Optional, Spotify/NetEase link)"}
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={elements.songTitle || ""}
+                  onChange={(e) => updateElements({ songTitle: e.target.value })}
+                  placeholder={isZh ? "歌名（如：晴天）" : "Song title"}
+                  className="rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-xs"
+                />
+                <input
+                  type="text"
+                  value={elements.songArtist || ""}
+                  onChange={(e) => updateElements({ songArtist: e.target.value })}
+                  placeholder={isZh ? "歌手（如：周杰伦）" : "Artist"}
+                  className="rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-xs"
+                />
+              </div>
+              <input
+                type="url"
+                value={elements.songUrl || ""}
+                onChange={(e) => updateElements({ songUrl: e.target.value })}
+                placeholder={
+                  isZh
+                    ? "粘贴歌曲官方分享链接（https://...，收件人可一键跳转听原曲）"
+                    : "Optional music link (https://...)"
+                }
+                className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-xs"
+              />
+            </div>
+
+            {/* Custom Falling Particles */}
+            <div>
+              <p className="text-xs font-semibold text-[#4E463D] mb-1.5">
+                {isZh ? "3. 指定飘落元素" : "3. Falling Particle Element"}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: "auto", zh: "跟随氛围", en: "Auto" },
+                    { id: "snow", zh: "❄ 飘雪", en: "❄ Snow" },
+                    { id: "petals", zh: "🌸 樱花", en: "🌸 Petals" },
+                    { id: "hearts", zh: "♥ 爱心", en: "♥ Hearts" },
+                    { id: "stars", zh: "✦ 星光", en: "✦ Stars" },
+                    { id: "embers", zh: "🔥 暖光", en: "🔥 Embers" },
+                    { id: "none", zh: "关闭", en: "Off" },
+                  ] as { id: ParticleOverride; zh: string; en: string }[]
+                ).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => updateElements({ particle: p.id })}
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                      elements.particle === p.id
+                        ? "bg-[#B5382A] text-white"
+                        : "bg-[#FAF6F0] text-[#4E463D] border border-[#E5DAC8]"
+                    }`}
+                  >
+                    {isZh ? p.zh : p.en}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Custom Wax Seal Color & Icon */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <p className="text-xs font-semibold text-[#4E463D] mb-1.5">
+                  {isZh ? "4. 火漆印章颜色" : "4. Wax Seal Color"}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { id: "crimson", zh: "绯红", en: "Crimson" },
+                      { id: "gold", zh: "香槟金", en: "Gold" },
+                      { id: "emerald", zh: "墨绿", en: "Emerald" },
+                      { id: "indigo", zh: "星空蓝", en: "Indigo" },
+                    ] as { id: SealColorId; zh: string; en: string }[]
+                  ).map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => updateElements({ sealColor: c.id })}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                        elements.sealColor === c.id
+                          ? "bg-[#1B4332] text-white"
+                          : "bg-[#FAF6F0] text-[#4E463D] border border-[#E5DAC8]"
+                      }`}
+                    >
+                      {isZh ? c.zh : c.en}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold text-[#4E463D] mb-1.5">
+                  {isZh ? "5. 印章图案" : "5. Seal Icon"}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {["✦", "♥", "❄", "🐾", "🎄"].map((sym) => (
+                    <button
+                      key={sym}
+                      type="button"
+                      onClick={() => updateElements({ sealSymbol: sym })}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                        elements.sealSymbol === sym
+                          ? "bg-[#1B4332] text-white"
+                          : "bg-[#FAF6F0] text-[#4E463D] border border-[#E5DAC8]"
+                      }`}
+                    >
+                      {sym}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
           {/* Add Block Palette */}
           <div className="rounded-2xl border border-[#E5DAC8] bg-white p-5 shadow-xs">
             <p className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B] mb-2.5">
@@ -668,37 +861,55 @@ export default function MemoryCanvasBuilder() {
                       placeholder={isZh ? "这张照片背后的故事……" : "Story behind this photo..."}
                       className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-sm"
                     />
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#F2EAE0]">
-                      <div className="flex flex-wrap gap-1.5">
-                        {MAKEOVER_STYLES.map((st) => (
-                          <button
-                            key={st.id}
-                            type="button"
-                            onClick={() => setMakeoverStyle(st.id)}
-                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
-                              makeoverStyle === st.id
-                                ? "bg-[#C9973B] text-white"
-                                : "bg-[#FAF6F0] text-[#564D43] border border-[#E5DAC8]"
-                            }`}
-                          >
-                            {isZh ? st.zh : st.en}
-                          </button>
-                        ))}
+                    <div className="space-y-2 pt-2 border-t border-[#F2EAE0]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap gap-1.5">
+                          {MAKEOVER_STYLES.map((st) => (
+                            <button
+                              key={st.id}
+                              type="button"
+                              onClick={() => setMakeoverStyle(st.id)}
+                              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                                makeoverStyle === st.id
+                                  ? "bg-[#C9973B] text-white"
+                                  : "bg-[#FAF6F0] text-[#564D43] border border-[#E5DAC8]"
+                              }`}
+                            >
+                              {isZh ? st.zh : st.en}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={makeoverBlockId === block.id}
+                          onClick={() => handlePhotoMakeover(block.id, block.imageUrl)}
+                          className="rounded-xl bg-[#B5382A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#992C20] transition disabled:opacity-60 cursor-pointer"
+                        >
+                          {makeoverBlockId === block.id
+                            ? isZh
+                              ? "AI 重绘中..."
+                              : "Styling..."
+                            : isZh
+                              ? "✨ AI 氛围重绘"
+                              : "✨ AI Makeover"}
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        disabled={makeoverBlockId === block.id}
-                        onClick={() => handlePhotoMakeover(block.id, block.imageUrl)}
-                        className="rounded-xl bg-[#B5382A] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#992C20] transition disabled:opacity-60 cursor-pointer"
-                      >
-                        {makeoverBlockId === block.id
-                          ? isZh
-                            ? "AI 重绘中..."
-                            : "Styling..."
-                          : isZh
-                            ? "✨ AI 氛围重绘"
-                            : "✨ AI Makeover"}
-                      </button>
+                      <input
+                        type="text"
+                        value={customAiPrompt[block.id] || ""}
+                        onChange={(e) =>
+                          setCustomAiPrompt((prev) => ({
+                            ...prev,
+                            [block.id]: e.target.value,
+                          }))
+                        }
+                        placeholder={
+                          isZh
+                            ? "指定画面元素（选填，如：戴红围巾、圣诞树、雪地烟花、极光）"
+                            : "Optional custom elements (e.g., red scarf, Christmas tree, fireworks)"
+                        }
+                        className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-1.5 text-xs"
+                      />
                     </div>
                     {makeoverNotice[block.id] && (
                       <p className="text-xs font-medium text-[#1B4332]">

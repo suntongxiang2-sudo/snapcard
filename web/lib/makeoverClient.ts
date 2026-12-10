@@ -53,14 +53,20 @@ async function imageUrlToBase64(
 
 export async function requestAiMakeover(
   photoUrl: string,
-  style: MakeoverStyleId
+  style: MakeoverStyleId,
+  customElements?: string
 ): Promise<{ ok: true; dataUrl: string; provider: string } | { ok: false; error: string }> {
   try {
     const { base64, mimeType } = await imageUrlToBase64(photoUrl);
     const res = await fetch("/api/makeover", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ imageBase64: base64, mimeType, style }),
+      body: JSON.stringify({
+        imageBase64: base64,
+        mimeType,
+        style,
+        customElements: customElements?.trim() || "",
+      }),
     });
     const data = await res.json();
     if (!res.ok || !data?.dataUrl) {

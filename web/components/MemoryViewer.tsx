@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ambientAudio } from "@/lib/ambientAudio";
 import {
   ATMOSPHERES,
   Lang,
   MemoryBlock,
   MemoryCanvasData,
+  SealColorId,
 } from "@/lib/memoryTypes";
 
 type Props = {
@@ -24,6 +26,13 @@ const PARTICLES = Array.from({ length: 18 }, (_, i) => ({
   delay: `${(i % 5) * 1.1}s`,
 }));
 
+const SEAL_COLORS: Record<SealColorId, string> = {
+  crimson: "bg-[#B5382A] text-[#F4D58D] ring-[#F4D58D]/35",
+  gold: "bg-[#C9973B] text-[#182820] ring-[#FFF8EC]/40",
+  emerald: "bg-[#1B4332] text-[#F4D58D] ring-[#D8E2DC]/35",
+  indigo: "bg-[#312E81] text-[#FDE68A] ring-[#C7D2FE]/35",
+};
+
 export default function MemoryViewer({ data, embedded = false, lang }: Props) {
   const [localLang, setLocalLang] = useState<Lang>(data.lang || "en");
   const activeLang: Lang = lang || localLang;
@@ -32,6 +41,13 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
   const atmosphere =
     ATMOSPHERES.find((a) => a.id === data.atmosphere) || ATMOSPHERES[0];
 
+  const elements = data.elements || {
+    music: "music-box",
+    particle: "auto",
+    sealColor: "crimson",
+    sealSymbol: "✦",
+  };
+
   const hasEnvelope = data.blocks.some((b) => b.type === "envelope");
   const envelopeBlock = data.blocks.find(
     (b): b is Extract<MemoryBlock, { type: "envelope" }> => b.type === "envelope"
@@ -39,11 +55,43 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
   const contentBlocks = data.blocks.filter((b) => b.type !== "envelope");
 
   const [opened, setOpened] = useState(!hasEnvelope);
+  const [isPlayingMusic, setIsPlayingMusic] = useState(false);
   const [revealedSecrets, setRevealedSecrets] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    return () => {
+      ambientAudio.stop();
+    };
+  }, []);
+
+  function handleOpenEnvelope() {
+    setOpened(true);
+    if (elements.music && elements.music !== "none") {
+      ambientAudio.play(elements.music);
+      setIsPlayingMusic(true);
+    }
+  }
+
+  function toggleMusic() {
+    if (isPlayingMusic) {
+      ambientAudio.stop();
+      setIsPlayingMusic(false);
+    } else if (elements.music && elements.music !== "none") {
+      ambientAudio.play(elements.music);
+      setIsPlayingMusic(true);
+    }
+  }
 
   function toggleSecret(id: string) {
     setRevealedSecrets((prev) => ({ ...prev, [id]: !prev[id] }));
   }
+
+  const effectiveParticle =
+    elements.particle && elements.particle !== "auto"
+      ? elements.particle
+      : atmosphere.particleType;
+
+  const sealClass = SEAL_COLORS[elements.sealColor || "crimson"] || SEAL_COLORS.crimson;
 
   return (
     <div
@@ -53,92 +101,146 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
           : "min-h-screen"
       }`}
     >
-      {/* Standalone Top-Right Language Switcher */}
-      {!embedded && (
-        <div className="fixed top-4 right-4 z-30">
+      {/* Top-Right Floating Controls (Audio + Language) */}
+      <div
+        className={`${
+          embedded ? "absolute top-3.5 right-3.5" : "fixed top-4 right-4"
+        } z-30 flex items-center gap-2`}
+      >
+        {elements.music && elements.music !== "none" && (
+          <button
+            type="button"
+            onClick={toggleMusic}
+            className="rounded-full border border-white/25 bg-black/35 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md hover:bg-black/55 transition cursor-pointer"
+          >
+            {isPlayingMusic
+              ? isZh
+                ? "🔊 音乐播放中"
+                : "🔊 Music On"
+              : isZh
+                ? "🔇 点此放音乐"
+                : "🔇 Play Music"}
+          </button>
+        )}
+
+        {!embedded && (
           <button
             type="button"
             onClick={() => setLocalLang(isZh ? "en" : "zh")}
-            className="rounded-full border border-white/25 bg-black/30 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-md hover:bg-black/50 transition cursor-pointer"
+            className="rounded-full border border-white/25 bg-black/35 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-md hover:bg-black/55 transition cursor-pointer"
           >
             {isZh ? "EN" : "简体中文"}
           </button>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Ambient Atmospheric Particles */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-hidden"
-      >
-        {PARTICLES.map((p) => {
-          if (atmosphere.particleType === "snow") {
+      {effectiveParticle !== "none" && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden"
+        >
+          {PARTICLES.map((p) => {
+            if (effectiveParticle === "petals") {
+              return (
+                <span
+                  key={p.id}
+                  className="animate-snap-snow absolute text-sm opacity-80"
+                  style={{
+                    left: p.left,
+                    top: "-18px",
+                    animationDuration: p.duration,
+                    animationDelay: p.delay,
+                  }}
+                >
+                  🌸
+                </span>
+              );
+            }
+            if (effectiveParticle === "hearts") {
+              return (
+                <span
+                  key={p.id}
+                  className="animate-snap-ember absolute text-xs text-rose-300/85"
+                  style={{
+                    left: p.left,
+                    bottom: "-18px",
+                    animationDuration: p.duration,
+                    animationDelay: p.delay,
+                  }}
+                >
+                  ♥
+                </span>
+              );
+            }
+            if (effectiveParticle === "snow") {
+              return (
+                <span
+                  key={p.id}
+                  className="animate-snap-snow absolute rounded-full bg-white/75"
+                  style={{
+                    left: p.left,
+                    top: "-10px",
+                    width: p.size,
+                    height: p.size,
+                    animationDuration: p.duration,
+                    animationDelay: p.delay,
+                  }}
+                />
+              );
+            }
+            if (effectiveParticle === "ember" || effectiveParticle === "embers") {
+              return (
+                <span
+                  key={p.id}
+                  className="animate-snap-ember absolute rounded-full bg-[#F7B267]/80 blur-[0.5px]"
+                  style={{
+                    left: p.left,
+                    bottom: "-10px",
+                    width: p.size,
+                    height: p.size,
+                    animationDuration: p.duration,
+                    animationDelay: p.delay,
+                  }}
+                />
+              );
+            }
+            if (effectiveParticle === "star" || effectiveParticle === "stars") {
+              return (
+                <span
+                  key={p.id}
+                  className="animate-snap-twinkle absolute rounded-full bg-[#FDE68A]"
+                  style={{
+                    left: p.left,
+                    top: p.top,
+                    width: Math.max(3, p.size - 2),
+                    height: Math.max(3, p.size - 2),
+                    animationDuration: p.duration,
+                    animationDelay: p.delay,
+                  }}
+                />
+              );
+            }
             return (
               <span
                 key={p.id}
-                className="animate-snap-snow absolute rounded-full bg-white/75"
-                style={{
-                  left: p.left,
-                  top: "-10px",
-                  width: p.size,
-                  height: p.size,
-                  animationDuration: p.duration,
-                  animationDelay: p.delay,
-                }}
-              />
-            );
-          }
-          if (atmosphere.particleType === "ember") {
-            return (
-              <span
-                key={p.id}
-                className="animate-snap-ember absolute rounded-full bg-[#F7B267]/80 blur-[0.5px]"
-                style={{
-                  left: p.left,
-                  bottom: "-10px",
-                  width: p.size,
-                  height: p.size,
-                  animationDuration: p.duration,
-                  animationDelay: p.delay,
-                }}
-              />
-            );
-          }
-          if (atmosphere.particleType === "star") {
-            return (
-              <span
-                key={p.id}
-                className="animate-snap-twinkle absolute rounded-full bg-[#FDE68A]"
+                className="animate-snap-twinkle absolute rounded-full bg-[#B59268]/30"
                 style={{
                   left: p.left,
                   top: p.top,
-                  width: Math.max(3, p.size - 2),
-                  height: Math.max(3, p.size - 2),
+                  width: p.size,
+                  height: p.size,
                   animationDuration: p.duration,
                   animationDelay: p.delay,
                 }}
               />
             );
-          }
-          return (
-            <span
-              key={p.id}
-              className="animate-snap-twinkle absolute rounded-full bg-[#B59268]/30"
-              style={{
-                left: p.left,
-                top: p.top,
-                width: p.size,
-                height: p.size,
-                animationDuration: p.duration,
-                animationDelay: p.delay,
-              }}
-            />
-          );
-        })}
-      </div>
+          })}
+        </div>
+      )}
 
       {/* Main Content Container */}
-      <div className="relative z-10 mx-auto max-w-xl px-5 py-10 sm:py-14">
+      <div className="relative z-10 mx-auto max-w-xl px-5 py-12 sm:py-14">
         {/* Envelope Seal Gate */}
         {envelopeBlock && !opened ? (
           <div className="flex min-h-[520px] flex-col items-center justify-center text-center">
@@ -156,11 +258,13 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
 
             <button
               type="button"
-              onClick={() => setOpened(true)}
+              onClick={handleOpenEnvelope}
               className="group mt-10 relative w-full max-w-xs rounded-2xl border border-white/20 bg-white/10 p-8 backdrop-blur-md shadow-2xl transition hover:scale-[1.02] cursor-pointer"
             >
-              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#B5382A] text-xl font-bold text-[#F4D58D] shadow-lg ring-4 ring-[#F4D58D]/30 transition group-hover:scale-110">
-                ✦
+              <div
+                className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full text-xl font-bold shadow-lg ring-4 transition group-hover:scale-110 ${sealClass}`}
+              >
+                {elements.sealSymbol || "✦"}
               </div>
               <p className="mt-5 font-display text-lg font-semibold">
                 {isZh ? "点击火漆印章拆开" : "Tap seal to open"}
@@ -189,13 +293,49 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
               {envelopeBlock && (
                 <button
                   type="button"
-                  onClick={() => setOpened(false)}
+                  onClick={() => {
+                    ambientAudio.stop();
+                    setIsPlayingMusic(false);
+                    setOpened(false);
+                  }}
                   className="mt-2 text-[11px] underline opacity-65 hover:opacity-100 cursor-pointer"
                 >
                   {isZh ? "重新体验拆信封" : "Replay envelope seal"}
                 </button>
               )}
             </div>
+
+            {/* Optional Custom Song Dedication Card */}
+            {elements.songTitle && (
+              <div
+                className={`rounded-2xl border px-5 py-4 flex items-center justify-between gap-3 shadow-md ${atmosphere.cardClass}`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 text-lg">
+                    🎵
+                  </span>
+                  <div className="min-w-0">
+                    <p className={`text-[10px] font-bold uppercase tracking-widest ${atmosphere.accentClass}`}>
+                      {isZh ? "专属背景歌单" : "Song For You"}
+                    </p>
+                    <p className="truncate text-sm font-semibold">
+                      《{elements.songTitle}》
+                      {elements.songArtist ? ` — ${elements.songArtist}` : ""}
+                    </p>
+                  </div>
+                </div>
+                {elements.songUrl && /^https?:\/\//i.test(elements.songUrl) && (
+                  <a
+                    href={elements.songUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="shrink-0 rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold hover:bg-white/25 transition"
+                  >
+                    {isZh ? "去听原曲 ↗" : "Listen ↗"}
+                  </a>
+                )}
+              </div>
+            )}
 
             {contentBlocks.length === 0 && (
               <div className={`rounded-2xl border p-8 text-center text-sm ${atmosphere.cardClass} ${atmosphere.mutedClass}`}>

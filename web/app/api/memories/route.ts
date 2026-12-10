@@ -33,6 +33,7 @@ export async function POST(request: Request) {
       lang: body.lang === "zh" ? "zh" : "en",
       title: typeof body.title === "string" ? body.title : "写给你的专属回忆",
       atmosphere: body.atmosphere || "snowy-night",
+      elements: body.elements,
       blocks: body.blocks,
     });
 

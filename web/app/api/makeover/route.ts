@@ -211,12 +211,17 @@ export async function POST(request: Request) {
     const imageBase64 = typeof body?.imageBase64 === "string" ? body.imageBase64 : "";
     const mimeType = typeof body?.mimeType === "string" ? body.mimeType : "image/jpeg";
     const style = typeof body?.style === "string" ? body.style : "watercolor";
+    const customElements =
+      typeof body?.customElements === "string" ? body.customElements.trim().slice(0, 200) : "";
 
     if (!imageBase64) {
       return NextResponse.json({ error: "Please upload a photo first." }, { status: 400 });
     }
 
-    const prompt = STYLE_PROMPTS[style] || STYLE_PROMPTS.watercolor;
+    const basePrompt = STYLE_PROMPTS[style] || STYLE_PROMPTS.watercolor;
+    const prompt = customElements
+      ? `${basePrompt} Incorporate these specific requested elements naturally into the scene: ${customElements}.`
+      : basePrompt;
 
     let dataUrl = "";
     let provider = "";

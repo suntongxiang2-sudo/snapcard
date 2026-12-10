@@ -1,5 +1,28 @@
 export type Lang = "en" | "zh";
 
+export type ParticleOverride =
+  | "auto"
+  | "snow"
+  | "petals"
+  | "hearts"
+  | "stars"
+  | "embers"
+  | "none";
+
+export type SealColorId = "crimson" | "gold" | "emerald" | "indigo";
+
+export type AmbientMusicOption = "none" | "music-box" | "warm-piano" | "fireplace";
+
+export type CustomElementsConfig = {
+  music: AmbientMusicOption;
+  songTitle?: string;
+  songArtist?: string;
+  songUrl?: string;
+  particle: ParticleOverride;
+  sealColor: SealColorId;
+  sealSymbol: string;
+};
+
 export type AtmosphereId =
   | "snowy-night"
   | "warm-fireplace"
@@ -68,6 +91,7 @@ export type MemoryCanvasData = {
   lang?: Lang;
   title: string;
   atmosphere: AtmosphereId;
+  elements?: CustomElementsConfig;
   blocks: MemoryBlock[];
   createdAt?: string;
 };
@@ -142,11 +166,22 @@ export const ATMOSPHERES: AtmosphereConfig[] = [
 ];
 
 export function createDefaultCanvas(lang: Lang = "en"): MemoryCanvasData {
+  const defaultElements: CustomElementsConfig = {
+    music: "music-box",
+    songTitle: "",
+    songArtist: "",
+    songUrl: "",
+    particle: "auto",
+    sealColor: "crimson",
+    sealSymbol: "✦",
+  };
+
   if (lang === "zh") {
     return {
       lang: "zh",
       title: "写给你的 2026 年度回忆",
       atmosphere: "snowy-night",
+      elements: defaultElements,
       blocks: [
         {
           id: "blk-envelope",
@@ -203,6 +238,7 @@ export function createDefaultCanvas(lang: Lang = "en"): MemoryCanvasData {
     lang: "en",
     title: "For You, From 2026",
     atmosphere: "snowy-night",
+    elements: defaultElements,
     blocks: [
       {
         id: "blk-envelope",

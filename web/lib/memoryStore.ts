@@ -57,6 +57,7 @@ export async function saveMemoryShortLink(
     lang: input.lang === "zh" ? "zh" : "en",
     title: input.title?.trim() || "写给你的专属回忆",
     atmosphere: input.atmosphere || "snowy-night",
+    elements: input.elements,
     blocks: input.blocks,
     createdAt: new Date().toISOString(),
   };
