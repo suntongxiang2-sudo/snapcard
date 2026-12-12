@@ -56,6 +56,12 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
   const contentBlocks = data.blocks.filter((b) => b.type !== "envelope");
 
   const [opened, setOpened] = useState(!hasEnvelope);
+  const [unsealing, setUnsealing] = useState(false);
+  const [passcodeInput, setPasscodeInput] = useState("");
+  const [passcodeError, setPasscodeError] = useState(false);
+  const [passcodeUnlocked, setPasscodeUnlocked] = useState(
+    embedded || !data.accessPasscode?.trim()
+  );
   const [isPlayingMusic, setIsPlayingMusic] = useState(false);
   const [mixWithMusic, setMixWithMusic] = useState(true);
   const [isVoicePlaying, setIsVoicePlaying] = useState(false);
@@ -119,9 +125,25 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
   }
 
   function handleOpenEnvelope() {
-    setOpened(true);
+    if (unsealing) return;
     if (hasAnyBgm) {
       startBgm(false);
+    }
+    setUnsealing(true);
+    window.setTimeout(() => {
+      setOpened(true);
+      setUnsealing(false);
+    }, 380);
+  }
+
+  function handlePasscodeSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const expected = (data.accessPasscode || "").trim();
+    if (passcodeInput.trim() === expected) {
+      setPasscodeUnlocked(true);
+      setPasscodeError(false);
+    } else {
+      setPasscodeError(true);
     }
   }
 
@@ -239,15 +261,18 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
               );
             }
             if (effectiveParticle === "snow") {
+              const isFar = p.id % 3 === 0;
               return (
                 <span
                   key={p.id}
-                  className="animate-snap-snow absolute rounded-full bg-white/75"
+                  className={`animate-snap-snow absolute rounded-full ${
+                    isFar ? "bg-white/40 blur-[1.5px]" : "bg-white/80 shadow-[0_0_6px_rgba(255,255,255,0.6)]"
+                  }`}
                   style={{
                     left: p.left,
                     top: "-10px",
-                    width: p.size,
-                    height: p.size,
+                    width: isFar ? p.size + 3 : p.size,
+                    height: isFar ? p.size + 3 : p.size,
                     animationDuration: p.duration,
                     animationDelay: p.delay,
                   }}
@@ -306,13 +331,57 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
 
       {/* Main Content Container */}
       <div className="relative z-10 mx-auto max-w-xl px-5 py-12 sm:py-14">
-        {/* Envelope Seal Gate */}
-        {envelopeBlock && !opened ? (
+        {/* Optional Private Passcode Lock Screen */}
+        {!passcodeUnlocked ? (
+          <div className="flex min-h-[520px] flex-col items-center justify-center text-center">
+            <div className="w-full max-w-xs rounded-3xl border border-white/20 bg-white/10 p-7 backdrop-blur-md shadow-2xl space-y-4">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white/15 text-xl">
+                🔒
+              </div>
+              <div>
+                <p className={`text-[11px] font-bold uppercase tracking-[0.25em] ${atmosphere.accentClass}`}>
+                  {isZh ? "私密专属回忆" : "Private Memory"}
+                </p>
+                <h1 className="mt-1.5 font-display text-2xl font-semibold">
+                  {data.title || (isZh ? "写给你的信" : "For You")}
+                </h1>
+                <p className={`mt-1 text-xs ${atmosphere.mutedClass}`}>
+                  {isZh
+                    ? "发件人设置了访问密码，输入后即可拆封"
+                    : "Enter the passcode to unseal this memory"}
+                </p>
+              </div>
+              <form onSubmit={handlePasscodeSubmit} className="space-y-2.5">
+                <input
+                  type="password"
+                  value={passcodeInput}
+                  onChange={(e) => {
+                    setPasscodeInput(e.target.value);
+                    setPasscodeError(false);
+                  }}
+                  placeholder={isZh ? "输入访问密码" : "Enter passcode"}
+                  className="w-full rounded-xl border border-white/25 bg-black/25 px-4 py-2.5 text-center text-sm font-semibold tracking-widest text-white placeholder:text-white/45 focus:border-[#F4D58D] focus:outline-none"
+                />
+                {passcodeError && (
+                  <p className="text-xs font-semibold text-rose-300">
+                    {isZh ? "密码不对，再试一次或问问发给你的人" : "Incorrect passcode"}
+                  </p>
+                )}
+                <button
+                  type="submit"
+                  className="w-full rounded-xl bg-[#F4D58D] px-4 py-2.5 text-sm font-bold text-[#182820] hover:bg-[#ecc770] transition cursor-pointer"
+                >
+                  {isZh ? "解锁拆信 →" : "Unlock →"}
+                </button>
+              </form>
+            </div>
+          </div>
+        ) : envelopeBlock && !opened ? (
           <div className="flex min-h-[520px] flex-col items-center justify-center text-center">
             <p className={`text-xs font-bold uppercase tracking-[0.28em] ${atmosphere.accentClass}`}>
               {isZh
-                ? `致 ${envelopeBlock.toName || "你"} 的专属回忆`
-                : `A Personal Link For ${envelopeBlock.toName || "You"}`}
+                ? `致 ${envelopeBlock.toName || "你"} 的专属信件`
+                : `A Personal Letter For ${envelopeBlock.toName || "You"}`}
             </p>
             <h1 className="mt-3 font-display text-3xl sm:text-4xl font-semibold leading-tight">
               {data.title || (isZh ? "写给你" : "For You")}
@@ -321,20 +390,55 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
               {envelopeBlock.teaser}
             </p>
 
+            {/* Tactile Paper Envelope with Triangular Flap Crease & 3D Embossed Wax Seal */}
             <button
               type="button"
               onClick={handleOpenEnvelope}
-              className="group mt-10 relative w-full max-w-xs rounded-2xl border border-white/20 bg-white/10 p-8 backdrop-blur-md shadow-2xl transition hover:scale-[1.02] cursor-pointer"
+              className="group mt-9 relative w-full max-w-[330px] overflow-hidden rounded-2xl border border-white/25 envelope-paper pt-16 pb-8 px-7 backdrop-blur-md shadow-[0_24px_60px_rgba(0,0,0,0.42)] transition duration-300 hover:scale-[1.02] cursor-pointer"
             >
-              <div
-                className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full text-xl font-bold shadow-lg ring-4 transition group-hover:scale-110 ${sealClass}`}
+              {/* Inner hairline frame */}
+              <div className="pointer-events-none absolute inset-2.5 rounded-xl border border-white/12" />
+
+              {/* Envelope V-Flap Crease SVG */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 330 120"
+                className="pointer-events-none absolute top-0 left-0 w-full h-[108px] opacity-85"
+                preserveAspectRatio="none"
               >
-                {elements.sealSymbol || "✦"}
+                <path
+                  d="M0,0 L165,98 L330,0"
+                  fill="rgba(255,255,255,0.06)"
+                  stroke="rgba(255,255,255,0.24)"
+                  strokeWidth="1.2"
+                />
+                <path
+                  d="M0,120 L125,74 M330,120 L205,74"
+                  stroke="rgba(255,255,255,0.10)"
+                  strokeWidth="1"
+                />
+              </svg>
+
+              {/* 3D Irregular Embossed Wax Seal */}
+              <div
+                className={`relative z-10 mx-auto flex h-[72px] w-[72px] items-center justify-center text-2xl font-bold ring-4 transition duration-300 group-hover:scale-110 wax-seal-3d ${sealClass} ${
+                  unsealing ? "animate-seal-break" : ""
+                }`}
+              >
+                <span className="pointer-events-none absolute inset-1.5 rounded-full border border-white/25" />
+                <span className="relative drop-shadow-sm">{elements.sealSymbol || "✦"}</span>
               </div>
-              <p className="mt-5 font-display text-lg font-semibold">
-                {isZh ? "点击火漆印章拆开" : "Tap seal to open"}
+
+              <p className="relative z-10 mt-5 font-display text-lg font-semibold tracking-wide">
+                {unsealing
+                  ? isZh
+                    ? "正在拆开信封…"
+                    : "Unsealing..."
+                  : isZh
+                    ? "轻触火漆印章拆开"
+                    : "Tap wax seal to open"}
               </p>
-              <p className={`mt-1 text-xs ${atmosphere.mutedClass}`}>
+              <p className={`relative z-10 mt-1 text-xs ${atmosphere.mutedClass}`}>
                 {isZh
                   ? `来自 ${envelopeBlock.fromName || "在意你的人"}`
                   : `From ${envelopeBlock.fromName || "Someone who cares"}`}
@@ -342,7 +446,7 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
             </button>
           </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-6 animate-letter-rise">
             {/* Header */}
             <div className="text-center pb-2">
               {envelopeBlock && (
@@ -551,14 +655,16 @@ export default function MemoryViewer({ data, embedded = false, lang }: Props) {
                 return (
                   <article
                     key={block.id}
-                    className={`overflow-hidden rounded-2xl border p-4 shadow-lg ${atmosphere.cardClass}`}
+                    className={`overflow-hidden rounded-2xl border p-3.5 sm:p-4 shadow-xl ${atmosphere.cardClass}`}
                   >
-                    <div className="overflow-hidden rounded-xl bg-black/15 aspect-[4/3]">
-                      <img
-                        src={block.imageUrl || "/samples/golden-retriever.jpg"}
-                        alt={block.caption || "Shared memory"}
-                        className="h-full w-full object-cover"
-                      />
+                    <div className="rounded-xl bg-[#FAF6F0]/95 p-2 pb-2.5 shadow-inner">
+                      <div className="overflow-hidden rounded-lg bg-black/15 aspect-[4/3]">
+                        <img
+                          src={block.imageUrl || "/samples/golden-retriever.jpg"}
+                          alt={block.caption || "Shared memory"}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
                     </div>
                     <div className="pt-3.5 px-1">
                       {block.dateLabel && (

@@ -75,3 +75,52 @@ body {
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
 }
+
+@keyframes snap-letter-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(34px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes snap-seal-break {
+  0% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  45% {
+    transform: scale(1.16) rotate(-6deg);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(0.65) translateY(-18px) rotate(10deg);
+    opacity: 0;
+  }
+}
+
+.animate-letter-rise {
+  animation: snap-letter-rise 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-seal-break {
+  animation: snap-seal-break 0.45s ease-out forwards;
+}
+
+.envelope-paper {
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 0),
+    linear-gradient(155deg, rgba(255, 250, 242, 0.16), rgba(255, 250, 242, 0.05));
+  background-size: 14px 14px, 100% 100%;
+}
+
+.wax-seal-3d {
+  box-shadow:
+    inset 2px 3px 6px rgba(255, 255, 255, 0.32),
+    inset -3px -4px 8px rgba(0, 0, 0, 0.35),
+    0 10px 24px rgba(0, 0, 0, 0.38);
+  border-radius: 48% 52% 47% 53% / 51% 48% 52% 49%;
+}

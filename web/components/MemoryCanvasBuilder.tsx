@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, useRef, useState } from "react";
+import { ChangeEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import MemoryViewer from "@/components/MemoryViewer";
 import {
@@ -16,13 +16,19 @@ import {
   ATMOSPHERES,
   BlockType,
   createDefaultCanvas,
+  createTemplateCanvas,
   CustomElementsConfig,
   Lang,
   MemoryBlock,
   MemoryCanvasData,
   ParticleOverride,
+  SCENE_TEMPLATES,
+  SceneTemplateId,
   SealColorId,
 } from "@/lib/memoryTypes";
+
+const DRAFT_STORAGE_KEY = "zhenxin_memory_draft_v1";
+type EditorTab = "theme" | "content" | "music" | "decor";
 
 function makeId(prefix: string) {
   return `${prefix}-${Math.random().toString(36).slice(2, 8)}`;
@@ -139,9 +145,9 @@ async function compressImageToDataUrl(file: File): Promise<string> {
 const BLOCK_LABELS: Record<BlockType, { en: string; zh: string; icon: string }> = {
   envelope: { en: "Wax Envelope", zh: "火漆信封", icon: "✉️" },
   photo: { en: "Photo Memory", zh: "照片回忆", icon: "📷" },
-  letter: { en: "Letter / Note", zh: "书信 / 留言", icon: "📝" },
+  letter: { en: "Letter / Note", zh: "写一封信", icon: "📝" },
   timeline: { en: "Timeline", zh: "回忆时间线", icon: "🗓️" },
-  secret: { en: "Tap Secret", zh: "点击揭秘彩蛋", icon: "✨" },
+  secret: { en: "Hidden Secret", zh: "藏一个小秘密", icon: "✨" },
   keepsake: { en: "Keepsake Card", zh: "珍藏尾卡", icon: "🎁" },
 };
 
@@ -151,6 +157,15 @@ export default function MemoryCanvasBuilder() {
   const [canvas, setCanvas] = useState<MemoryCanvasData>(() =>
     createDefaultCanvas("zh")
   );
+  const [activeTemplate, setActiveTemplate] = useState<SceneTemplateId>("holiday");
+  const [editorTab, setEditorTab] = useState<EditorTab>("theme");
+  const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
+  const [history, setHistory] = useState<MemoryCanvasData[]>([]);
+  const [draftSavedAt, setDraftSavedAt] = useState<string>("");
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [showPublishModal, setShowPublishModal] = useState(false);
+  const hydratedRef = useRef(false);
+
   const [saving, setSaving] = useState(false);
   const [shareUrl, setShareUrl] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
@@ -176,8 +191,104 @@ export default function MemoryCanvasBuilder() {
 
   const isZh = lang === "zh";
 
+  // Restore saved local draft on mount
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          canvas?: MemoryCanvasData;
+          lang?: Lang;
+          savedAt?: string;
+        };
+        if (parsed?.canvas && Array.isArray(parsed.canvas.blocks)) {
+          setCanvas(parsed.canvas);
+          if (parsed.lang === "en" || parsed.lang === "zh") setLang(parsed.lang);
+          setHasEdited(true);
+          setDraftRestored(true);
+          if (parsed.savedAt) setDraftSavedAt(parsed.savedAt);
+        }
+      }
+    } catch {
+      // ignore corrupted storage
+    } finally {
+      hydratedRef.current = true;
+    }
+  }, []);
+
+  // Auto-save draft whenever canvas changes
+  useEffect(() => {
+    if (!hydratedRef.current) return;
+    const timer = window.setTimeout(() => {
+      try {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const stamp = `${hh}:${mm}`;
+        window.localStorage.setItem(
+          DRAFT_STORAGE_KEY,
+          JSON.stringify({ canvas, lang, savedAt: stamp })
+        );
+        setDraftSavedAt(stamp);
+      } catch {
+        // localStorage quota exceeded (e.g., very large audio), skip silently
+      }
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [canvas, lang]);
+
+  function pushSnapshot() {
+    setHistory((prev) => [...prev.slice(-14), canvas]);
+  }
+
+  function handleUndo() {
+    if (history.length === 0) return;
+    const previous = history[history.length - 1];
+    setHistory((prev) => prev.slice(0, -1));
+    setCanvas(previous);
+    setShareUrl("");
+  }
+
+  function handleApplyTemplate(templateId: SceneTemplateId) {
+    if (hasEdited && !window.confirm(isZh ? "切换模板会替换当前示例文字和版式，确定切换吗？" : "Switch template and replace current layout?")) {
+      return;
+    }
+    pushSnapshot();
+    setActiveTemplate(templateId);
+    setCanvas(createTemplateCanvas(templateId, lang));
+    setHasEdited(true);
+    setShareUrl("");
+  }
+
+  function handleResetBlank() {
+    if (
+      !window.confirm(
+        isZh
+          ? "确定要清空当前内容重新制作吗？（点击顶部“撤销”可找回上一步）"
+          : "Clear everything and start over?"
+      )
+    ) {
+      return;
+    }
+    pushSnapshot();
+    setHasEdited(true);
+    setCanvas({
+      lang,
+      title: isZh ? "写给你的专属惊喜" : "For You",
+      atmosphere: canvas.atmosphere,
+      elements: {
+        music: "none",
+        particle: "auto",
+        sealColor: "crimson",
+        sealSymbol: "✦",
+      },
+      blocks: [],
+    });
+    setShareUrl("");
+  }
+
   const elements: CustomElementsConfig = canvas.elements || {
-    music: "music-box",
+    music: "none",
     songTitle: "",
     songArtist: "",
     songUrl: "",
@@ -187,6 +298,7 @@ export default function MemoryCanvasBuilder() {
   };
 
   function updateElements(patch: Partial<CustomElementsConfig>) {
+    pushSnapshot();
     setHasEdited(true);
     setCanvas((prev) => ({
       ...prev,
@@ -524,71 +636,98 @@ export default function MemoryCanvasBuilder() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF6F0]">
-      {/* Top Bar */}
+    <div className="min-h-screen bg-[#FAF6F0] pb-24 lg:pb-10">
+      {/* Compact Non-Wrapping Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[#E5DAC8] bg-[#FAF6F0]/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-3.5">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3.5 sm:px-5 py-3">
+          <div className="flex items-center gap-2 min-w-0">
             <Link
               href="/"
-              className="flex items-center gap-2 text-[#1B4332] hover:opacity-80 transition"
+              className="flex items-center gap-1.5 text-[#1B4332] hover:opacity-80 transition shrink-0"
             >
-              <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#1B4332] text-sm font-bold text-[#FAF6F0]">
+              <span className="inline-flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-lg bg-[#1B4332] text-xs sm:text-sm font-bold text-[#FAF6F0]">
                 帧
               </span>
-              <span className="font-display text-lg font-semibold">帧心</span>
+              <span className="font-display text-base sm:text-lg font-semibold whitespace-nowrap">
+                帧心
+              </span>
             </Link>
-            <span className="text-[#CBBBA3]">/</span>
-            <span className="text-sm font-semibold text-[#4E463D]">
-              {isZh ? "高自由度记忆画布" : "Free-Form Memory Canvas"}
+            <span className="hidden sm:inline text-[#CBBBA3]">/</span>
+            <span className="hidden sm:inline text-xs sm:text-sm font-semibold text-[#4E463D] truncate">
+              {isZh ? "给重要的人，做一份专属惊喜" : "Craft a Personal Gift"}
             </span>
+            {draftSavedAt && (
+              <span className="inline-flex items-center rounded-full bg-[#1B4332]/10 px-2 py-0.5 text-[10px] font-semibold text-[#1B4332] whitespace-nowrap shrink-0">
+                {isZh ? `✓ 已存 ${draftSavedAt}` : `✓ Saved ${draftSavedAt}`}
+              </span>
+            )}
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Bilingual Toggle Button (Top-Right) */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={history.length === 0}
+              onClick={handleUndo}
+              title={isZh ? "撤销上一步" : "Undo"}
+              className="rounded-lg border border-[#D8CEBE] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#4E463D] hover:bg-[#F3ECE1] disabled:opacity-35 transition whitespace-nowrap cursor-pointer"
+            >
+              ↩ <span className="hidden sm:inline">{isZh ? "撤销" : "Undo"}</span>
+            </button>
+
             <button
               type="button"
               onClick={handleToggleLang}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#1B4332]/30 bg-white px-3 py-2 text-xs font-bold text-[#1B4332] hover:bg-[#1B4332] hover:text-white transition cursor-pointer"
+              className="rounded-lg border border-[#1B4332]/25 bg-white px-2.5 py-1.5 text-xs font-bold text-[#1B4332] hover:bg-[#1B4332] hover:text-white transition whitespace-nowrap cursor-pointer"
               title="Switch between English and Simplified Chinese"
             >
-              <span>🌐</span>
-              <span>{isZh ? "EN / 英文" : "简体中文"}</span>
+              {isZh ? "EN" : "中"}
             </button>
 
             <button
               type="button"
-              onClick={() => {
-                setHasEdited(true);
-                setCanvas({
-                  lang,
-                  title: isZh ? "写给你" : "For You",
-                  atmosphere: canvas.atmosphere,
-                  blocks: [],
-                });
-                setShareUrl("");
-              }}
-              className="rounded-xl border border-[#D8CEBE] bg-white px-3.5 py-2 text-xs font-semibold text-[#4E463D] hover:bg-[#F3ECE1] transition cursor-pointer"
+              onClick={handleResetBlank}
+              className="rounded-lg border border-[#D8CEBE] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#4E463D] hover:bg-[#F3ECE1] transition whitespace-nowrap cursor-pointer"
             >
-              {isZh ? "清空从零开始" : "Start Blank"}
+              {isZh ? "重做" : "Reset"}
             </button>
+
             <button
               type="button"
               disabled={saving || canvas.blocks.length === 0}
-              onClick={handlePublishLink}
-              className="rounded-xl bg-[#B5382A] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#992C20] transition disabled:opacity-50 cursor-pointer"
+              onClick={() => setShowPublishModal(true)}
+              className="hidden lg:inline-flex items-center rounded-xl bg-[#B5382A] px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#992C20] transition disabled:opacity-50 whitespace-nowrap cursor-pointer"
             >
               {saving
                 ? isZh
-                  ? "正在生成链接..."
-                  : "Creating Link..."
+                  ? "正在生成..."
+                  : "Creating..."
                 : isZh
-                  ? "生成专属分享链接 →"
-                  : "Generate Shareable Link →"}
+                  ? "制作完成，送给 TA →"
+                  : "Finish & Send →"}
             </button>
           </div>
         </div>
       </header>
+
+      {/* Draft Restored Subtle Notice */}
+      {draftRestored && !shareUrl && (
+        <div className="mx-auto max-w-7xl px-4 sm:px-5 pt-3">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#1B4332]/20 bg-[#1B4332]/8 px-3.5 py-2 text-xs text-[#1B4332]">
+            <span>
+              {isZh
+                ? "✓ 已自动恢复你上次未完成的草稿，放心继续编辑。"
+                : "✓ Restored your auto-saved draft."}
+            </span>
+            <button
+              type="button"
+              onClick={() => setDraftRestored(false)}
+              className="font-bold opacity-70 hover:opacity-100 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Generated Link Banner */}
       {shareUrl && (
@@ -643,106 +782,161 @@ export default function MemoryCanvasBuilder() {
       )}
 
       {/* Main Split Studio */}
-      <main className="mx-auto max-w-7xl px-5 py-7 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* LEFT: Modular Canvas Builder */}
-        <section className="lg:col-span-6 space-y-6">
-          {/* Canvas Title & Atmosphere */}
-          <div className="rounded-2xl border border-[#E5DAC8] bg-white p-5 shadow-xs space-y-4">
-            <div>
-              <label className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B]">
-                {isZh ? "画布标题" : "Canvas Title"}
-              </label>
-              <input
-                type="text"
-                value={canvas.title}
-                onChange={(e) => {
-                  setHasEdited(true);
-                  setCanvas((prev) => ({ ...prev, title: e.target.value }));
-                  setShareUrl("");
-                }}
-                placeholder={isZh ? "写给你的 2026 年度回忆" : "For You, From 2026"}
-                className="mt-1.5 w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3.5 py-2.5 text-sm font-medium text-[#182820] focus:border-[#1B4332] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B] mb-2">
-                {isZh ? "选择氛围主题" : "Choose Atmosphere"}
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                {ATMOSPHERES.map((atmo) => {
-                  const active = canvas.atmosphere === atmo.id;
-                  return (
-                    <button
-                      key={atmo.id}
-                      type="button"
-                      onClick={() => {
-                        setCanvas((prev) => ({ ...prev, atmosphere: atmo.id }));
-                        setShareUrl("");
-                      }}
-                      className={`rounded-xl border p-3 text-left transition cursor-pointer ${
-                        active
-                          ? "border-[#1B4332] bg-[#1B4332]/8 ring-1 ring-[#1B4332]"
-                          : "border-[#E5DAC8] bg-[#FAF6F0]/60 hover:border-[#CBBBA3]"
-                      }`}
-                    >
-                      <div className="text-xs font-bold text-[#182820]">
-                        {isZh ? atmo.nameZh : atmo.name}
-                      </div>
-                      <div className="text-[11px] text-[#6B5B4B] mt-0.5">
-                        {isZh ? atmo.taglineZh : atmo.tagline}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+      <main className="mx-auto max-w-7xl px-4 sm:px-5 py-5 sm:py-7 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+        {/* LEFT: Clean 4-Tab Editor */}
+        <section
+          className={`lg:col-span-6 space-y-5 ${
+            mobileView === "preview" ? "hidden lg:block" : "block"
+          }`}
+        >
+          {/* 4-Tab Navigation Pill Bar */}
+          <div className="grid grid-cols-4 gap-1.5 rounded-2xl border border-[#E5DAC8] bg-white p-1.5 shadow-xs">
+            {(
+              [
+                { id: "theme", icon: "🎨", zh: "主题模板", en: "Theme" },
+                { id: "content", icon: "💌", zh: "回忆内容", en: "Content" },
+                { id: "music", icon: "🎵", zh: "音乐语音", en: "Audio" },
+                { id: "decor", icon: "✨", zh: "装饰隐私", en: "Style" },
+              ] as { id: EditorTab; icon: string; zh: string; en: string }[]
+            ).map((tab) => {
+              const active = editorTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setEditorTab(tab.id)}
+                  className={`flex flex-col sm:flex-row items-center justify-center gap-1 rounded-xl py-2 px-1.5 text-[11px] sm:text-xs font-bold transition cursor-pointer ${
+                    active
+                      ? "bg-[#1B4332] text-white shadow-xs"
+                      : "text-[#564D43] hover:bg-[#FAF6F0]"
+                  }`}
+                >
+                  <span>{tab.icon}</span>
+                  <span className="whitespace-nowrap">{isZh ? tab.zh : tab.en}</span>
+                </button>
+              );
+            })}
           </div>
 
-          {/* Custom Sensory & Visual Elements (Music, Particles, Wax Seal) */}
-          <div className="rounded-2xl border border-[#E5DAC8] bg-white p-5 shadow-xs space-y-4">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#B5382A]">
-              {isZh
-                ? "🎨 指定元素设计（音乐 · 飘落特效 · 火漆印章）"
-                : "🎨 Custom Elements (Music · Particles · Wax Seal)"}
-            </p>
+          {/* TAB 1: Scene Templates, Title & Atmosphere */}
+          {editorTab === "theme" && (
+            <div className="space-y-5">
+              {/* 6 Curated Scene Templates */}
+              <div className="rounded-2xl border border-[#E5DAC8] bg-white p-4 sm:p-5 shadow-xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#B5382A]">
+                    {isZh ? "一键套用场景模板" : "Quick Scene Templates"}
+                  </p>
+                  <span className="text-[11px] text-[#7A6F62]">
+                    {isZh ? "1 分钟做出专属礼物" : "Ready in 60s"}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {SCENE_TEMPLATES.map((tpl) => {
+                    const active = activeTemplate === tpl.id;
+                    return (
+                      <button
+                        key={tpl.id}
+                        type="button"
+                        onClick={() => handleApplyTemplate(tpl.id)}
+                        className={`rounded-xl border p-2.5 text-left transition cursor-pointer ${
+                          active
+                            ? "border-[#B5382A] bg-[#B5382A]/8 ring-1 ring-[#B5382A]"
+                            : "border-[#E5DAC8] bg-[#FAF6F0]/70 hover:border-[#CBBBA3]"
+                        }`}
+                      >
+                        <div className="text-sm">{tpl.icon}</div>
+                        <div className="mt-1 text-xs font-bold text-[#182820] truncate">
+                          {isZh ? tpl.nameZh : tpl.nameEn}
+                        </div>
+                        <div className="text-[10px] text-[#6B5B4B]">
+                          {isZh ? tpl.audienceZh : tpl.audienceEn}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
 
-            {/* Built-in Ambient Soundtrack */}
-            <div>
-              <p className="text-xs font-semibold text-[#4E463D] mb-1.5">
-                {isZh ? "1. 打开信封时的背景轻音乐" : "1. Ambient Music (Plays on Open)"}
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {(
-                  [
-                    { id: "music-box", zh: "🎵 暖冬八音盒", en: "🎵 Music Box" },
-                    { id: "warm-piano", zh: "🎹 治愈钢琴", en: "🎹 Warm Piano" },
-                    { id: "fireplace", zh: "🔥 壁炉暖音", en: "🔥 Fireplace" },
-                    { id: "none", zh: "🔇 静音", en: "🔇 Silent" },
-                  ] as { id: AmbientMusicOption; zh: string; en: string }[]
-                ).map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => updateElements({ music: m.id })}
-                    className={`rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                      elements.music === m.id
-                        ? "bg-[#1B4332] text-white"
-                        : "bg-[#FAF6F0] text-[#4E463D] border border-[#E5DAC8]"
-                    }`}
-                  >
-                    {isZh ? m.zh : m.en}
-                  </button>
-                ))}
+              {/* Title & Atmosphere */}
+              <div className="rounded-2xl border border-[#E5DAC8] bg-white p-4 sm:p-5 shadow-xs space-y-4">
+                <div>
+                  <label className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B]">
+                    {isZh ? "这封信的标题" : "Gift Title"}
+                  </label>
+                  <input
+                    type="text"
+                    value={canvas.title}
+                    onChange={(e) => {
+                      setHasEdited(true);
+                      setCanvas((prev) => ({ ...prev, title: e.target.value }));
+                      setShareUrl("");
+                    }}
+                    placeholder={isZh ? "写给最爱的你" : "For You"}
+                    className="mt-1.5 w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3.5 py-2.5 text-sm font-medium text-[#182820] focus:border-[#1B4332] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B] mb-2">
+                    {isZh ? "选择氛围背景" : "Choose Atmosphere"}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {ATMOSPHERES.map((atmo) => {
+                      const active = canvas.atmosphere === atmo.id;
+                      return (
+                        <button
+                          key={atmo.id}
+                          type="button"
+                          onClick={() => {
+                            pushSnapshot();
+                            setCanvas((prev) => ({ ...prev, atmosphere: atmo.id }));
+                            setShareUrl("");
+                          }}
+                          className={`rounded-xl border p-3 text-left transition cursor-pointer ${
+                            active
+                              ? "border-[#1B4332] bg-[#1B4332]/8 ring-1 ring-[#1B4332]"
+                              : "border-[#E5DAC8] bg-[#FAF6F0]/60 hover:border-[#CBBBA3]"
+                          }`}
+                        >
+                          <div className="text-xs font-bold text-[#182820]">
+                            {isZh ? atmo.nameZh : atmo.name}
+                          </div>
+                          <div className="text-[11px] text-[#6B5B4B] mt-0.5">
+                            {isZh ? atmo.taglineZh : atmo.tagline}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setEditorTab("content")}
+                  className="w-full rounded-xl bg-[#1B4332] py-2.5 text-xs font-semibold text-white hover:bg-[#143326] transition cursor-pointer"
+                >
+                  {isZh ? "下一步：上传照片、写下祝福 →" : "Next: Photos & Messages →"}
+                </button>
               </div>
             </div>
+          )}
 
-            {/* Dedicated Song Card (Smart Paste for 汽水音乐 / 网易云 / QQ音乐) */}
+          {/* TAB 3: Music & Voice (Decluttered, Advanced Collapsed) */}
+          {editorTab === "music" && (
+          <div className="rounded-2xl border border-[#E5DAC8] bg-white p-4 sm:p-5 shadow-xs space-y-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#B5382A]">
+              {isZh
+                ? "🎵 专属背景音乐与真心话混声"
+                : "🎵 Background Song & Voice Note"}
+            </p>
+
+            {/* Real Song Match */}
             <div className="space-y-2">
               <p className="text-xs font-semibold text-[#4E463D]">
                 {isZh
-                  ? "2. 导入喜欢的音乐（直接粘贴汽水音乐 / 网易云 / QQ 音乐分享文案）"
-                  : "2. Import a Song (Paste share text from Soda/NetEase/QQ/Spotify)"}
+                  ? "1. 挑一首属于你们的歌（搜歌名或粘汽水/网易云分享文案）"
+                  : "1. Pick a Song (Search title or paste share text)"}
               </p>
               <div className="flex gap-2">
                 <input
@@ -833,33 +1027,71 @@ export default function MemoryCanvasBuilder() {
                   <audio ref={bgmPreviewRef} controls loop src={elements.bgmUrl} className="w-full h-8" />
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  value={elements.songTitle || ""}
-                  onChange={(e) => updateElements({ songTitle: e.target.value })}
-                  placeholder={isZh ? "歌名（如：晴天）" : "Song title"}
-                  className="rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-xs"
-                />
-                <input
-                  type="text"
-                  value={elements.songArtist || ""}
-                  onChange={(e) => updateElements({ songArtist: e.target.value })}
-                  placeholder={isZh ? "歌手（如：周杰伦）" : "Artist"}
-                  className="rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-xs"
-                />
-              </div>
-              <input
-                type="url"
-                value={elements.songUrl || ""}
-                onChange={(e) => updateElements({ songUrl: e.target.value })}
-                placeholder={
-                  isZh
-                    ? "音乐链接（https://...，网易云公开单曲支持页内直播！）"
-                    : "Optional music link (https://...)"
-                }
-                className="w-full rounded-xl border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-2 text-xs"
-              />
+              {/* Collapsible Advanced Music Options */}
+              <details className="rounded-xl border border-[#E5DAC8] bg-[#FAF6F0]/60 px-3 py-2 text-xs">
+                <summary className="cursor-pointer font-semibold text-[#6B5B4B] select-none">
+                  {isZh
+                    ? "高级自定义（手动填歌名链接 / 切换轻音乐）"
+                    : "Advanced audio options (manual fields / ambient synth)"}
+                </summary>
+                <div className="mt-2.5 space-y-2.5">
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={elements.songTitle || ""}
+                      onChange={(e) => updateElements({ songTitle: e.target.value })}
+                      placeholder={isZh ? "歌名（如：晴天）" : "Song title"}
+                      className="rounded-lg border border-[#DDD3C3] bg-white px-2.5 py-1.5 text-xs"
+                    />
+                    <input
+                      type="text"
+                      value={elements.songArtist || ""}
+                      onChange={(e) => updateElements({ songArtist: e.target.value })}
+                      placeholder={isZh ? "歌手（如：周杰伦）" : "Artist"}
+                      className="rounded-lg border border-[#DDD3C3] bg-white px-2.5 py-1.5 text-xs"
+                    />
+                  </div>
+                  <input
+                    type="url"
+                    value={elements.songUrl || ""}
+                    onChange={(e) => updateElements({ songUrl: e.target.value })}
+                    placeholder={
+                      isZh
+                        ? "外链（选填，网易云公开单曲支持内嵌播放）"
+                        : "Optional link (https://...)"
+                    }
+                    className="w-full rounded-lg border border-[#DDD3C3] bg-white px-2.5 py-1.5 text-xs"
+                  />
+                  <div>
+                    <p className="text-[11px] text-[#6B5B4B] mb-1">
+                      {isZh ? "或使用内置纯轻音乐：" : "Or built-in ambient synth:"}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { id: "none", zh: "🔇 关闭", en: "🔇 Off" },
+                          { id: "warm-piano", zh: "🎹 治愈钢琴", en: "🎹 Piano" },
+                          { id: "music-box", zh: "🎵 八音盒", en: "🎵 Music Box" },
+                          { id: "fireplace", zh: "🔥 壁炉暖音", en: "🔥 Hearth" },
+                        ] as { id: AmbientMusicOption; zh: string; en: string }[]
+                      ).map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => updateElements({ music: m.id, bgmUrl: "" })}
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                            !elements.bgmUrl && elements.music === m.id
+                              ? "bg-[#1B4332] text-white"
+                              : "bg-white text-[#4E463D] border border-[#E5DAC8]"
+                          }`}
+                        >
+                          {isZh ? m.zh : m.en}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </details>
             </div>
 
             {/* Personal Voice Note Recorder / Audio Upload */}
@@ -965,11 +1197,20 @@ export default function MemoryCanvasBuilder() {
                 <p className="text-[11px] font-medium text-[#B5382A]">{voiceError}</p>
               )}
             </div>
+          </div>
+          )}
+
+          {/* TAB 4: Decor, Wax Seal & Privacy Lock */}
+          {editorTab === "decor" && (
+          <div className="rounded-2xl border border-[#E5DAC8] bg-white p-4 sm:p-5 shadow-xs space-y-5">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#B5382A]">
+              {isZh ? "✨ 装饰你的信 & 隐私保护" : "✨ Decorate Your Letter & Privacy"}
+            </p>
 
             {/* Custom Falling Particles */}
             <div>
               <p className="text-xs font-semibold text-[#4E463D] mb-1.5">
-                {isZh ? "3. 指定飘落元素" : "3. Falling Particle Element"}
+                {isZh ? "1. 飘落氛围特效" : "1. Falling Particles"}
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {(
@@ -1052,22 +1293,57 @@ export default function MemoryCanvasBuilder() {
                 </div>
               </div>
             </div>
+            {/* Privacy Passcode & Trust Guarantee */}
+            <div className="rounded-xl border border-[#1B4332]/20 bg-[#1B4332]/5 p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-[#1B4332]">
+                  {isZh ? "🔒 隐私访问密码（选填）" : "🔒 Private Passcode (Optional)"}
+                </p>
+                <span className="text-[10px] text-[#564D43]">
+                  {isZh ? "留空则点开即看" : "Leave blank for open link"}
+                </span>
+              </div>
+              <input
+                type="text"
+                maxLength={12}
+                value={canvas.accessPasscode || ""}
+                onChange={(e) => {
+                  setHasEdited(true);
+                  setCanvas((prev) => ({ ...prev, accessPasscode: e.target.value }));
+                  setShareUrl("");
+                }}
+                placeholder={isZh ? "如纪念日 0520，收件人输对才可拆信" : "e.g. 0520"}
+                className="w-full rounded-xl border border-[#DDD3C3] bg-white px-3 py-2 text-xs font-medium"
+              />
+              <ul className="space-y-1 text-[11px] text-[#4E463D]">
+                <li>✓ {isZh ? "仅拥有专属短链的人可查看，不会被搜索引擎收录" : "Unlisted link only; never indexed publicly"}</li>
+                <li>✓ {isZh ? "分享链接与照片云端保存 180 天，到期自动清理" : "Stored for 180 days, then automatically cleared"}</li>
+                <li>✓ {isZh ? "AI 氛围重绘仅用于当前作品，绝不公开你的原图" : "AI makeover photos are private and never published"}</li>
+              </ul>
+            </div>
           </div>
+          )}
 
+          {/* TAB 2: Memories & Blocks */}
+          {editorTab === "content" && (
+          <div className="space-y-4">
           {/* Add Block Palette */}
-          <div className="rounded-2xl border border-[#E5DAC8] bg-white p-5 shadow-xs">
+          <div className="rounded-2xl border border-[#E5DAC8] bg-white p-4 sm:p-5 shadow-xs">
             <p className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B] mb-2.5">
               {isZh
-                ? "+ 自由添加积木（数量与顺序完全不限）"
-                : "+ Add Any Block (Mix & Match Freely)"}
+                ? "+ 添加回忆（顺序与数量完全自由）"
+                : "+ Add a Memory Block"}
             </p>
             <div className="flex flex-wrap gap-2">
               {(Object.keys(BLOCK_LABELS) as BlockType[]).map((type) => (
                 <button
                   key={type}
                   type="button"
-                  onClick={() => addBlock(type)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-[#DDD3C3] bg-[#FAF6F0] px-3.5 py-2 text-xs font-semibold text-[#182820] hover:border-[#1B4332] hover:bg-[#1B4332] hover:text-white transition cursor-pointer"
+                  onClick={() => {
+                    pushSnapshot();
+                    addBlock(type);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[#DDD3C3] bg-[#FAF6F0] px-3 py-1.5 text-xs font-semibold text-[#182820] hover:border-[#1B4332] hover:bg-[#1B4332] hover:text-white transition cursor-pointer"
                 >
                   <span>{BLOCK_LABELS[type].icon}</span>
                   <span>+ {isZh ? BLOCK_LABELS[type].zh : BLOCK_LABELS[type].en}</span>
@@ -1081,8 +1357,8 @@ export default function MemoryCanvasBuilder() {
             <div className="flex items-center justify-between">
               <p className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B]">
                 {isZh
-                  ? `已添加的积木（${canvas.blocks.length}）— 可任意排序或删除`
-                  : `Your Blocks (${canvas.blocks.length}) — Reorder or Delete Any`}
+                  ? `你的回忆清单（${canvas.blocks.length}）— 可上下排序`
+                  : `Your Memories (${canvas.blocks.length})`}
               </p>
             </div>
 
@@ -1501,20 +1777,137 @@ export default function MemoryCanvasBuilder() {
               </div>
             ))}
           </div>
+          </div>
+          )}
         </section>
 
-        {/* RIGHT: Live Interactive Receiver Preview */}
-        <aside className="lg:col-span-6 lg:sticky lg:top-20">
+        {/* RIGHT: Live Interactive Receiver Preview (Instant Toggle on Mobile, Sticky on Desktop) */}
+        <aside
+          className={`lg:col-span-6 lg:sticky lg:top-20 ${
+            mobileView === "preview" ? "block" : "hidden lg:block"
+          }`}
+        >
           <div className="mb-2.5 flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-[#6B5B4B]">
               {isZh
-                ? "实时收件人视角（点击火漆印章和彩蛋试试看！）"
-                : "Live Receiver Experience (Click the seal & secret to test!)"}
+                ? "实时收件人视角（点一下火漆印章试试拆信！）"
+                : "Live Receiver Preview (Tap wax seal to test!)"}
             </span>
           </div>
           <MemoryViewer data={canvas} lang={lang} embedded />
         </aside>
       </main>
+
+      {/* Mobile Fixed Bottom Action Bar (Solves 4-Screen Scroll Issue!) */}
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#E5DAC8] bg-[#FAF6F0]/95 px-4 py-3 backdrop-blur-md shadow-[0_-8px_24px_rgba(24,40,32,0.08)]">
+        <div className="mx-auto flex max-w-lg items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() =>
+              setMobileView((v) => (v === "edit" ? "preview" : "edit"))
+            }
+            className="flex-1 rounded-xl border border-[#1B4332] bg-white py-2.5 text-xs font-bold text-[#1B4332] transition active:scale-[0.98] cursor-pointer"
+          >
+            {mobileView === "edit"
+              ? isZh
+                ? "👁 预览作品"
+                : "👁 Preview"
+              : isZh
+                ? "✎ 返回编辑"
+                : "✎ Back to Edit"}
+          </button>
+          <button
+            type="button"
+            disabled={saving || canvas.blocks.length === 0}
+            onClick={() => setShowPublishModal(true)}
+            className="flex-[1.35] rounded-xl bg-[#B5382A] py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#992C20] transition disabled:opacity-50 active:scale-[0.98] cursor-pointer"
+          >
+            {saving
+              ? isZh
+                ? "正在生成..."
+                : "Creating..."
+              : isZh
+                ? "💌 制作完成，送给 TA →"
+                : "💌 Finish & Send →"}
+          </button>
+        </div>
+      </div>
+
+      {/* Pre-Share Privacy & Passcode Confirmation Modal */}
+      {showPublishModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/55 p-3 sm:p-4 backdrop-blur-xs"
+          onClick={() => setShowPublishModal(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl border border-[#E5DAC8] bg-[#FAF6F0] p-6 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-widest text-[#B5382A]">
+                  {isZh ? "准备送出你的心意" : "Ready to Share"}
+                </p>
+                <h3 className="mt-1 font-display text-xl font-semibold text-[#182820]">
+                  {isZh ? "生成专属微信直开短链" : "Create Your Private Link"}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPublishModal(false)}
+                className="rounded-full px-2 py-1 text-sm font-bold text-[#6B5B4B] hover:bg-[#E8DFD1] cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="rounded-2xl border border-[#1B4332]/20 bg-white p-3.5 space-y-1.5 text-xs text-[#4E463D]">
+              <p className="font-bold text-[#1B4332]">
+                {isZh ? "🔒 隐私与有效期说明" : "🔒 Privacy & Retention"}
+              </p>
+              <p>• {isZh ? "仅收到链接的人可打开，全网不公开、不被搜索" : "Private unlisted link; never indexed"}</p>
+              <p>• {isZh ? "短链与照片语音云端保存 180 天，到期自动清除" : "Stored securely for 180 days"}</p>
+              <p>• {isZh ? "AI 氛围重绘仅用于本次作品，绝不外泄原图" : "AI makeover photos stay strictly private"}</p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[#4E463D]">
+                {isZh ? "可选：加一道拆信密码（留空则直接打开）" : "Optional passcode (leave blank for none)"}
+              </label>
+              <input
+                type="text"
+                maxLength={12}
+                value={canvas.accessPasscode || ""}
+                onChange={(e) =>
+                  setCanvas((prev) => ({ ...prev, accessPasscode: e.target.value }))
+                }
+                placeholder={isZh ? "例如：0520 或 TA 的生日" : "e.g. 0520"}
+                className="w-full rounded-xl border border-[#DDD3C3] bg-white px-3.5 py-2.5 text-sm text-[#182820] focus:border-[#1B4332] focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="button"
+              disabled={saving}
+              onClick={async () => {
+                setShowPublishModal(false);
+                await handlePublishLink();
+                setMobileView("edit");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }}
+              className="w-full rounded-xl bg-[#B5382A] py-3 text-sm font-bold text-white shadow-md hover:bg-[#992C20] transition disabled:opacity-60 cursor-pointer"
+            >
+              {saving
+                ? isZh
+                  ? "正在生成微信超短链..."
+                  : "Generating link..."
+                : isZh
+                  ? "确认生成专属链接 →"
+                  : "Generate Shareable Link →"}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
